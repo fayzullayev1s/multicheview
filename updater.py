@@ -35,6 +35,17 @@ FEED_FILE = "latest.yml" if sys.platform == "win32" else "latest-mac.yml"
 FROZEN = getattr(sys, "frozen", False)
 UA = {"User-Agent": f"Multichess/{__version__}"}
 
+LOG = os.path.join(tempfile.gettempdir(), "multichess-update.log")      # what the updater did, for when an update does not go through
+
+
+def _log(msg):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
 _lock = threading.Lock()
 _state = {"phase": "idle", "done": 0, "total": 0, "error": None}      # idle | downloading | verifying | installing | error
 _info = None                                                          # last feed result
@@ -145,17 +156,21 @@ def _run(feed, on_exit):
         if feed.get("sha512") and base64.b64encode(h.digest()).decode() != feed["sha512"]:
             raise ValueError("the downloaded file is damaged (checksum mismatch)")
         _set(phase="installing")
+        _log(f"downloaded {name} ({_state['done']} bytes), checksum ok, starting the installer")
         _apply(dest, feed.get("version", ""))
         time.sleep(0.8)
+        _log("installer started, quitting")
         on_exit()
     except Exception as e:
+        _log("failed: " + repr(e))
         _set(phase="error", error=str(e)[:300])
 
 
 def _apply(path, version):
     if sys.platform == "win32":
         flags = 0x00000008 | 0x00000200 | 0x08000000        # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-        subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/RELAUNCH=1"],
+        subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/RELAUNCH=1",
+                          "/LOG=" + os.path.join(os.path.dirname(path), "installer.log")],
                          creationflags=flags, close_fds=True)
     elif sys.platform == "darwin":
         _apply_mac(path)
