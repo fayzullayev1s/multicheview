@@ -586,5 +586,19 @@
  "pull.loading": "chess.com dan yuklanmoqda…",
  "pull.none": "Yangi o‘yinlar yo‘q: barchasi sizda mavjud.",
  "pull.added.one": "{n} ta yangi o‘yin yuklandi",
- "pull.added.other": "{n} ta yangi o‘yin yuklandi"
+ "pull.added.other": "{n} ta yangi o‘yin yuklandi",
+ "upd.title": "Yangilanishlar",
+ "upd.version": "Multichess {v}",
+ "upd.check": "Yangilanishni tekshirish",
+ "upd.checking": "Tekshirilmoqda…",
+ "upd.found": "Multichess {v} chiqdi",
+ "upd.install": "Yangilash",
+ "upd.latest": "Sizda eng so‘nggi versiya ({v}).",
+ "upd.failed": "Yangilanish serveriga ulanib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.",
+ "upd.downloading": "Yangilanish yuklanmoqda… {p}%",
+ "upd.installing": "O‘rnatilmoqda — Multichess hozir qayta ochiladi…",
+ "upd.restarting": "Multichess qayta ishga tushmoqda…",
+ "upd.error": "Yangilab bo‘lmadi: {e}",
+ "upd.auto": "Yangilanishni avtomatik tekshirish",
+ "upd.auto_d": "Ishga tushganda Multichess jimgina yangi versiyani qidiradi va topsa, xabar beradi."
 }

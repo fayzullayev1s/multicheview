@@ -587,5 +587,19 @@
  "pull.loading": "Pulling from chess.com…",
  "pull.none": "No new games: you already have all of them.",
  "pull.added.one": "Pulled {n} new game",
- "pull.added.other": "Pulled {n} new games"
+ "pull.added.other": "Pulled {n} new games",
+ "upd.title": "Updates",
+ "upd.version": "Multichess {v}",
+ "upd.check": "Check for updates",
+ "upd.checking": "Checking…",
+ "upd.found": "Multichess {v} is available",
+ "upd.install": "Update now",
+ "upd.latest": "You have the latest version ({v}).",
+ "upd.failed": "Couldn't reach the update server. Check your connection and try again.",
+ "upd.downloading": "Downloading the update… {p}%",
+ "upd.installing": "Installing — Multichess will restart in a moment…",
+ "upd.restarting": "Restarting Multichess…",
+ "upd.error": "Update failed: {e}",
+ "upd.auto": "Check for updates automatically",
+ "upd.auto_d": "On start, Multichess quietly looks for a newer version and tells you if there is one."
 }

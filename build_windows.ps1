@@ -12,11 +12,11 @@ Set-Location $root
 
 Write-Host "== python env"
 # The installer must be x64 even on a Windows-on-ARM machine, so build with an x64 Python (it runs emulated there).
-$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+$py = "$env:LOCALAPPDATA\Programs\Python\Python311-x64\python.exe"
 if (-not (Test-Path $py)) {
-  winget install --id Python.Python.3.12 --architecture x64 --scope user -e --silent --accept-package-agreements --accept-source-agreements
+  # on an x64 machine the normal Python is already x64; on ARM the x64 one is installed next to the ARM one (see build_app/install_py64.ps1)
+  $py = (Get-Command python).Source
 }
-if (-not (Test-Path $py)) { $py = (Get-Command python).Source }
 & $py -c "import platform; print('python machine:', platform.machine())"
 & $py -m venv venv
 & .\venv\Scripts\python -m pip install --quiet --upgrade pip
@@ -42,5 +42,7 @@ if (-not $iscc) {
   $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $iscc) { throw "Inno Setup not found" }
-& $iscc installer.iss
-Get-ChildItem "$root\dist" -Filter "*.exe" | ForEach-Object { Write-Host ("built " + $_.FullName + " " + [math]::Round($_.Length / 1MB, 1) + " MB") }
+$ver = (& .\venv\Scripts\python -c "from version import __version__ as v; print(v)").Trim()
+Write-Host "version $ver"
+& $iscc "/DAppVersion=$ver" installer.iss
+Get-ChildItem "$root\dist" -Filter "Multichess-Setup-*.exe" | ForEach-Object { Write-Host ("built " + $_.FullName + " " + [math]::Round($_.Length / 1MB, 1) + " MB") }

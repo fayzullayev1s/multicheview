@@ -608,5 +608,19 @@
  "pull.added.one": "Загружена {n} новая партия",
  "pull.added.few": "Загружены {n} новые партии",
  "pull.added.many": "Загружено {n} новых партий",
- "pull.added.other": "Загружено {n} новых партий"
+ "pull.added.other": "Загружено {n} новых партий",
+ "upd.title": "Обновления",
+ "upd.version": "Multichess {v}",
+ "upd.check": "Проверить обновления",
+ "upd.checking": "Проверяем…",
+ "upd.found": "Доступна версия Multichess {v}",
+ "upd.install": "Обновить",
+ "upd.latest": "У вас последняя версия ({v}).",
+ "upd.failed": "Не удалось связаться с сервером обновлений. Проверьте подключение и повторите.",
+ "upd.downloading": "Загрузка обновления… {p}%",
+ "upd.installing": "Установка — Multichess сейчас перезапустится…",
+ "upd.restarting": "Перезапуск Multichess…",
+ "upd.error": "Не удалось обновить: {e}",
+ "upd.auto": "Проверять обновления автоматически",
+ "upd.auto_d": "При запуске Multichess тихо ищет новую версию и сообщает, если она есть."
 }

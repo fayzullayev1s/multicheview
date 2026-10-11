@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ================================================================== i18n
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
-  liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true }, store.get("settings", {}));
+  liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true }, store.get("settings", {}));
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
 function pieceSrc(ch) {
   if (!ch) return "";

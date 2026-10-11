@@ -523,6 +523,13 @@ function renderSettingsRight(resetScroll = false) {
     </div>
     <div class="set-group">
       <div class="set-row set-row-2col">
+        <div class="set-row-text"><div class="set-row-k">${t("upd.title")}</div><div class="set-row-d" id="updInfo">${t("upd.version", { v: (API.version || "") })}</div></div>
+        <div class="set-row-ctl" style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="check-update" id="updBtn">${t("upd.check")}</button></div>
+      </div>
+      <label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" data-set="autoUpdate"${Settings.autoUpdate !== false ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("upd.auto")}</div><div class="set-row-d">${t("upd.auto_d")}</div></div></label>
+    </div>
+    <div class="set-group">
+      <div class="set-row set-row-2col">
         <div class="set-row-text"><div class="set-row-k">${t("set.storage")}</div><div class="set-row-d" id="storageInfo">${t("set.storage_loading")}</div></div>
         <div class="set-row-ctl" style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="clean-cache" id="cleanCacheBtn">${t("set.storage_clean")}</button></div>
       </div>
@@ -1118,6 +1125,8 @@ document.addEventListener("click", async (e) => {
   else if (a === "hist-more") onHistMore();
   else if (a === "rebook") startRebook();
   else if (a === "clean-cache") cleanCache();
+  else if (a === "check-update") checkUpdate(true);
+  else if (a === "install-update") installUpdate();
   else if (a === "save-token") { const v = ($("lichessTok") || {}).value || ""; api("/api/config", { lichessToken: v.trim() }).then((c) => { LIB.config = c; toast(t("set.token_ok")); renderSettingsRight(); }).catch((er) => toast(esc(er.message))); }
   else if (a === "play" || a === "rematch") startGame();
   else if (a === "newgame") { PL.state = "setup"; PL.pos = null; PL.moves = []; showPlay(null); }
@@ -1248,7 +1257,38 @@ let rsz = null; window.addEventListener("resize", () => { clearTimeout(rsz); rsz
   updateUserChip();
   if (!location.hash) go(u ? "history" : "welcome", true);
   route();
+  if (API.on && Settings.autoUpdate !== false) setTimeout(() => checkUpdate(false), 4000);       // quiet: only speaks up when there is something new
 })();
+
+// ---- updates: the server compares its version with the public releases feed and applies the new installer
+let UPD = null;
+async function checkUpdate(manual) {
+  const btn = $("updBtn"), info = $("updInfo");
+  if (manual && btn) { btn.disabled = true; if (info) info.textContent = t("upd.checking"); }
+  let j; try { j = await api("/api/update"); } catch (e) { j = { error: e.message }; }
+  UPD = j;
+  if (btn) btn.disabled = false;
+  if (j.available) {
+    if (info) info.innerHTML = t("upd.found", { v: j.latest });
+    if (btn) { btn.textContent = t("upd.install"); btn.dataset.act = "install-update"; }
+    const notes = j.notes ? "<div class='muted' style='font-size:12.5px;margin-top:4px;white-space:pre-line'>" + esc(j.notes) + "</div>" : "";
+    toast("<b>" + t("upd.found", { v: j.latest }) + "</b>" + notes, j.canInstall ? [[t("upd.install"), installUpdate]] : null, !j.canInstall);
+  } else if (manual) {
+    if (info) info.textContent = j.error ? t("upd.failed") : t("upd.latest", { v: j.current });
+    if (j.error) toast(t("upd.failed"));
+  }
+}
+async function installUpdate() {
+  try { await api("/api/update-install", {}); } catch (e) { toast(esc(e.message)); return; }
+  const tick = async () => {
+    let st; try { st = await api("/api/update-status"); } catch (e) { toast(t("upd.restarting"), null, true); return; }       // the server is gone: the app is restarting
+    if (st.phase === "error") { toast(t("upd.error", { e: esc(st.error || "") })); return; }
+    if (st.phase === "downloading") toast(t("upd.downloading", { p: st.total ? Math.round(st.done / st.total * 100) : 0 }), null, true);
+    else toast(t("upd.installing"), null, true);
+    setTimeout(tick, 500);
+  };
+  tick();
+}
 
 // ---- recompute book moves with the (cached) Lichess masters explorer, polling the server job
 async function startRebook() {

@@ -30,6 +30,8 @@ import chesscom
 import explorer
 import openings
 import rebook
+import updater
+from version import __version__
 
 FROZEN = getattr(sys, "frozen", False)                      # running as the packaged app (PyInstaller)
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))     # read-only resources: page, photos, openings, engine
@@ -478,7 +480,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif path == "/api/ping":
-            self.send_json({"ok": True, "engine": LIVE.name, "levels": LEVELS})
+            self.send_json({"ok": True, "engine": LIVE.name, "levels": LEVELS, "version": __version__})
         elif path == "/api/config":
             cfg = dict(STORE.config())
             cfg["hasLichessToken"] = bool(cfg.get("lichessToken"))
@@ -489,6 +491,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"avatar": opponent_avatar(name)})
         elif path == "/api/storage":
             self.send_json(STORE.storage())
+        elif path == "/api/update":
+            self.send_json(updater.check())
+        elif path == "/api/update-status":
+            self.send_json(updater.status())
         elif path == "/api/rebook-status":
             with REBOOK_LOCK:
                 st = dict(REBOOK_STATE)
@@ -605,6 +611,9 @@ class Handler(BaseHTTPRequestHandler):
             p = self.body()
             if self.path == "/api/analyse":
                 self.send_json(analyse(p["fen"], p.get("multipv", 3), p.get("ms", 400)))
+            elif self.path == "/api/update-install":
+                updater.start_install(quit_app)
+                self.send_json({"ok": True})
             elif self.path == "/api/bot":
                 self.send_json({"uci": bot_move(p["fen"], p.get("level", 4))})
             elif self.path == "/api/config":
@@ -739,6 +748,14 @@ def serve(port, data_dir, engine_path=None, offline=False):
     cores = os.cpu_count() or 4
     LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(4, cores // 2)), 256)     # one process for everything
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def quit_app():
+    """Leave right away (used after an update installer has been started): close the engine, then end the process."""
+    try:
+        shutdown_engine()
+    finally:
+        os._exit(0)
 
 
 def shutdown_engine():

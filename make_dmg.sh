@@ -2,7 +2,7 @@
 # macOS: wrap dist/Multichess.app into a drag-to-Applications disk image.   usage: ./make_dmg.sh [version]
 set -e
 cd "$(dirname "$0")"
-VERSION="${1:-0.1.0}"
+VERSION="${1:-$(python3 -c "import version; print(version.__version__)")}"
 [ -d dist/Multichess.app ] || { echo "run python build_app.py first"; exit 1; }
 STAGE="build_app/dmg"
 mkdir -p "$STAGE"
