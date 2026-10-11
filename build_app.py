@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 
+from version import __version__
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -53,6 +55,16 @@ def main():
     cmd.append(os.path.join(HERE, "app.py"))
     print(" ".join(cmd))
     subprocess.check_call(cmd, cwd=HERE)
+    if sys.platform == "darwin":
+        stamp_mac_version(os.path.join(HERE, "dist", "Multichess.app"))
+
+
+def stamp_mac_version(app):
+    """PyInstaller leaves the bundle at version 0.0.0 (Finder / Get Info); write the real one and re-sign (ad hoc), since editing breaks the signature."""
+    plist = os.path.join(app, "Contents", "Info.plist")
+    for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+        subprocess.check_call(["plutil", "-replace", key, "-string", __version__, plist])
+    subprocess.check_call(["codesign", "--force", "--deep", "--sign", "-", app])
 
 
 if __name__ == "__main__":

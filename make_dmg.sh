@@ -11,4 +11,5 @@ cp -R dist/Multichess.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 OUT="dist/Multichess-$VERSION.dmg"
 hdiutil create -volname "Multichess" -srcfolder "$STAGE" -ov -format UDZO "$OUT"
+rm -rf "$STAGE"          # the staging copy would show up as a second "Multichess" in Spotlight
 echo "built $OUT ($(du -h "$OUT" | cut -f1))"
