@@ -39,13 +39,14 @@ def main():
            "--add-data", f"{os.path.join(HERE, 'review.html')}{sep}.",
            "--add-data", f"{os.path.join(HERE, 'backgrounds')}{sep}backgrounds",
            "--add-data", f"{os.path.join(HERE, 'openings')}{sep}openings",
+           "--add-data", f"{os.path.join(HERE, 'i18n')}{sep}i18n",
            "--add-data", f"{eng_dir}{sep}engine",
            "--collect-submodules", "webview",
            "--hidden-import", "chess.engine", "--hidden-import", "chess.pgn", "--hidden-import", "chess.svg"]
     if sys.platform == "darwin":
         cmd += ["--osx-bundle-identifier", "app.multichess.desktop"]
     if args.icon:
-        cmd += ["--icon", args.icon]
+        cmd += ["--icon", os.path.abspath(args.icon)]
     cmd.append(os.path.join(HERE, "app.py"))
     print(" ".join(cmd))
     subprocess.check_call(cmd, cwd=HERE)

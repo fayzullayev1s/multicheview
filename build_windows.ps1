@@ -1,0 +1,39 @@
+# Build the Windows installer on a Windows machine (run in PowerShell).
+#   1. put the source zip (git archive) in your user profile as multichess-src.zip
+#   2. powershell -ExecutionPolicy Bypass -File build_windows.ps1
+# Needs: Python 3.9+, internet. Inno Setup is installed with winget when it is missing.
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$root = "C:\multichess-build"
+if (Test-Path $root) { Remove-Item $root -Recurse -Force }
+New-Item -ItemType Directory $root | Out-Null
+Expand-Archive "$env:USERPROFILE\multichess-src.zip" $root -Force
+Set-Location $root
+
+Write-Host "== python env"
+python -m venv venv
+& .\venv\Scripts\python -m pip install --quiet --upgrade pip
+& .\venv\Scripts\python -m pip install --quiet -r requirements-build.txt
+
+Write-Host "== stockfish"
+$url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip"
+Invoke-WebRequest -UseBasicParsing $url -OutFile "$root\sf.zip"
+Expand-Archive "$root\sf.zip" "$root\sf" -Force
+$exe = Get-ChildItem "$root\sf" -Recurse -Filter "stockfish*.exe" | Select-Object -First 1
+if (-not $exe) { throw "stockfish exe not found in the zip" }
+Write-Host ("engine: " + $exe.FullName + " " + [math]::Round($exe.Length / 1MB, 1) + " MB")
+
+Write-Host "== app"
+& .\venv\Scripts\python build_app.py --engine $exe.FullName --icon assets\icon.ico
+if (-not (Test-Path "$root\dist\Multichess\Multichess.exe")) { throw "build failed: Multichess.exe missing" }
+
+Write-Host "== installer"
+$candidates = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")
+$iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) {
+  winget install --id JRSoftware.InnoSetup -e --silent --accept-package-agreements --accept-source-agreements
+  $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $iscc) { throw "Inno Setup not found" }
+& $iscc installer.iss
+Get-ChildItem "$root\dist" -Filter "*.exe" | ForEach-Object { Write-Host ("built " + $_.FullName + " " + [math]::Round($_.Length / 1MB, 1) + " MB") }
