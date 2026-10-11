@@ -1,0 +1,15 @@
+data/
+__pycache__/
+*.pyc
+.DS_Store
+pieces/
+.claude/
+review.html
+review.json
+base.json
+enriched.json
+review_template.html
+played.json
+build_app/
+dist/
+*.spec.bak

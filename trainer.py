@@ -1,0 +1,760 @@
+#!/usr/bin/env python3
+"""Local trainer app: serves review.html and connects it to your Stockfish for
+live analysis, games against the computer, and instant reviews of those games.
+
+usage: ~/stockfish/venv/bin/python trainer.py [--port 8770] [--no-browser]
+Only listens on 127.0.0.1. Games you play here are saved to played.json.
+"""
+import argparse
+import datetime
+import io
+import json
+import math
+import os
+import random
+import re
+import shutil
+import sys
+import threading
+import urllib.parse
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import chess
+import chess.engine
+import chess.pgn
+
+import analyze_games as AG
+import chesscom
+import explorer
+import openings
+import rebook
+
+FROZEN = getattr(sys, "frozen", False)                      # running as the packaged app (PyInstaller)
+HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))     # read-only resources: page, photos, openings, engine
+
+
+def user_dir():
+    """Where the installed app keeps its own files (settings, reviews, downloads): never inside the app bundle."""
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Application Support/Multichess")
+    if sys.platform.startswith("win"):
+        return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Multichess")
+    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "multichess")
+
+
+APPDIR = user_dir() if FROZEN else HERE                      # writable
+PLAYED = os.path.join(APPDIR, "played.json")
+PIECES_DIR = os.path.join(APPDIR, "pieces")
+BACKGROUNDS_DIR = os.path.join(HERE, "backgrounds")
+
+
+def default_engine():
+    """The Stockfish that ships inside the app, else one in ~/stockfish, else whatever 'stockfish' is on the PATH."""
+    exe = "stockfish.exe" if sys.platform.startswith("win") else "stockfish"
+    for p in (os.path.join(HERE, "engine", exe), os.path.expanduser("~/stockfish/stockfish-macos-universal")):
+        if os.path.isfile(p):
+            return p
+    return shutil.which("stockfish") or exe
+REQUIRED_PIECES = {c + p + ".svg" for c in ("w", "b") for p in ("K", "Q", "R", "B", "N", "P")}
+REVIEW_DEPTH = 14      # fallback; the real value comes from review_depth()
+
+
+def review_depth():
+    """Analysis depth chosen in Settings (14 fast, 16 standard, 18 deep)."""
+    try:
+        d = int((STORE.config() if STORE else {}).get("depth", 16))
+    except (TypeError, ValueError):
+        d = 16
+    return max(10, min(22, d))
+STORE = None          # chesscom.Store, set in main()
+
+REBOOK_STATE = {"running": False, "done": 0, "total": 0, "changed": 0}
+REBOOK_LOCK = threading.Lock()
+
+
+def configure_explorer():
+    if not STORE:
+        return
+    cfg = STORE.config()
+    cache_dir = os.path.join(STORE.root, "explorer")
+    explorer.configure(
+        enabled=cfg.get("explorer", True) and not STORE.offline,
+        token=cfg.get("lichessToken"),
+        cache_dir=cache_dir,
+    )
+
+
+def _rebook_worker():
+    def progress_cb(done, total, changed):
+        with REBOOK_LOCK:
+            REBOOK_STATE["done"] = done
+            REBOOK_STATE["total"] = total
+            REBOOK_STATE["changed"] = changed
+
+    explorer.set_patient(True)
+    try:
+        rebook.rebook_all(STORE.root, explorer=True, progress_cb=progress_cb)
+    finally:
+        explorer.set_patient(False)
+        with REBOOK_LOCK:
+            REBOOK_STATE["running"] = False
+
+# Rough strength ladder. The weak levels sample from Stockfish's top moves so they make human-looking mistakes.
+LEVELS = [
+    {"name": "Level 1", "elo": "about 400", "depth": 1, "multipv": 12, "temp": 380, "random": 0.15},
+    {"name": "Level 2", "elo": "about 600", "depth": 1, "multipv": 10, "temp": 240, "random": 0.07},
+    {"name": "Level 3", "elo": "about 800", "depth": 2, "multipv": 8, "temp": 150, "random": 0.03},
+    {"name": "Level 4", "elo": "about 1000", "depth": 4, "multipv": 6, "temp": 90},
+    {"name": "Level 5", "elo": "about 1200", "depth": 6, "multipv": 5, "temp": 55},
+    {"name": "Level 6", "elo": "about 1400", "uci_elo": 1400},
+    {"name": "Level 7", "elo": "about 1700", "uci_elo": 1700},
+    {"name": "Level 8", "elo": "about 2000", "uci_elo": 2000},
+    {"name": "Level 9", "elo": "about 2400", "uci_elo": 2400},
+    {"name": "Level 10", "elo": "full strength", "full": True},
+]
+
+
+class _Shared:
+    """The one Stockfish process, shared by live analysis, the bot and reviews. Every engine call takes the lock for its own
+    duration only, so a long review does not block the board: requests interleave position by position."""
+
+    def __init__(self, engine):
+        self._e = engine
+        self._lock = threading.RLock()
+        self.id = engine.id
+
+    def __getattr__(self, name):
+        attr = getattr(self._e, name)
+        if not callable(attr):
+            return attr
+
+        def locked(*a, **k):
+            with self._lock:
+                return attr(*a, **k)
+        return locked
+
+
+class _NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class Engine:
+    """A single Stockfish process (never more: they are heavy). It runs at a lower priority so the computer stays responsive."""
+
+    def __init__(self, path, threads, hash_mb):
+        raw = chess.engine.SimpleEngine.popen_uci(path)
+        raw.configure({"Threads": threads, "Hash": hash_mb})
+        try:
+            os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 10)
+        except (OSError, AttributeError):
+            pass
+        self.e = _Shared(raw)
+        self.lock = _NoLock()                 # compatibility: locking now happens per engine call inside .e
+        self.name = raw.id.get("name", "Stockfish")
+        self._raw = raw
+
+    def close(self):
+        try:
+            self._raw.quit()
+        except Exception:
+            pass
+
+
+LIVE = BOT = REVIEW = None
+JOBS = {}
+PLAYED_LOCK = threading.Lock()
+
+
+def white_score(score):
+    w = score.white()
+    return {"cp": AG.cp(score), "mate": w.mate()}
+
+
+def analyse(fen, multipv=3, ms=400):
+    board = chess.Board(fen)
+    if board.is_game_over():
+        return {"lines": [], "over": True}
+    multipv = max(1, min(int(multipv), 5, board.legal_moves.count()))
+    with LIVE.lock:
+        infos = LIVE.e.analyse(board, chess.engine.Limit(time=max(0.05, min(float(ms), 4000) / 1000)), multipv=multipv)
+    lines = []
+    for info in infos:
+        if not info.get("pv"):
+            continue
+        lines.append(dict(white_score(info["score"]), pv=[m.uci() for m in info["pv"][:12]]))
+    return {"depth": infos[0].get("depth") if infos else 0, "lines": lines}
+
+
+def bot_move(fen, level):
+    board = chess.Board(fen)
+    legal = list(board.legal_moves)
+    if not legal:
+        return None
+    L = LEVELS[max(1, min(int(level), len(LEVELS))) - 1]
+    if L.get("random") and random.random() < L["random"]:
+        return random.choice(legal).uci()
+    with BOT.lock:
+        if "depth" in L:
+            infos = BOT.e.analyse(board, chess.engine.Limit(depth=L["depth"]), multipv=min(L["multipv"], len(legal)),
+                                  options={"UCI_LimitStrength": False})
+            me = board.turn
+            cands = [(info["pv"][0], max(-2000, min(2000, info["score"].pov(me).score(mate_score=10000))))
+                     for info in infos if info.get("pv")]
+            best = max(s for _, s in cands)
+            weights = [math.exp((s - best) / L["temp"]) for _, s in cands]
+            return random.choices([m for m, _ in cands], weights=weights)[0].uci()
+        if "uci_elo" in L:
+            res = BOT.e.play(board, chess.engine.Limit(time=0.3),
+                             options={"UCI_LimitStrength": True, "UCI_Elo": L["uci_elo"]})
+        else:
+            res = BOT.e.play(board, chess.engine.Limit(time=0.6), options={"UCI_LimitStrength": False})
+    return res.move.uci() if res.move else None
+
+
+def load_played():
+    try:
+        with open(PLAYED) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def review_job(jid, p):
+    depth = review_depth()
+    job = JOBS[jid]
+    try:
+        game = chess.pgn.Game()
+        h = game.headers
+        h["Event"] = "Trainer game"
+        h["Site"] = "Local"
+        h["Date"] = datetime.date.today().strftime("%Y.%m.%d")
+        h["White"], h["Black"] = p["white"], p["black"]
+        h["Result"] = p.get("result", "*")
+        h["Termination"] = p.get("termination", "")
+        if p.get("timeControl"):
+            h["TimeControl"] = p["timeControl"]
+        node, board = game, chess.Board()
+        for i, u in enumerate(p["moves"]):
+            move = chess.Move.from_uci(u)
+            if move not in board.legal_moves:
+                raise ValueError(f"illegal move {u} at ply {i}")
+            board.push(move)
+            node = node.add_variation(move)
+            clocks = p.get("clocks") or []
+            if i < len(clocks) and clocks[i] is not None:
+                node.set_clock(float(clocks[i]))
+
+        def progress(i, n):
+            job["progress"] = [i, n]
+
+        with REVIEW.lock:
+            res = AG.analyze_game(game, p["me"].lower(), REVIEW.e, depth, progress=progress)
+            job["progress"] = [len(p["moves"]), len(p["moves"])]
+            job["stage"] = "mistakes"
+            AG.enrich({"games": [res]}, REVIEW.e, depth)
+        res["source"] = "played"
+        res["id"] = "pl-" + jid
+        res["level"] = p.get("level")
+        ucis = p.get("moves", [])
+        try:
+            exp_book = openings.book_plies(ucis, explorer=True)
+        except Exception:
+            exp_book = 0
+        book = max(openings.book_plies(ucis), exp_book)
+        op = openings.opening_of(ucis)
+        summary = {"id": res["id"], "source": "played", "end": int(datetime.datetime.now().timestamp()),
+                   "timeClass": "bot", "timeControl": p.get("timeControl") or "-",
+                   "white": {"name": p["white"]}, "black": {"name": p["black"]}, "myWhite": res["myWhite"],
+                   "result": "D" if res["result"] == "1/2-1/2" else "W" if (res["result"] == "1-0") == res["myWhite"] else "L",
+                   "termination": res["termination"], "plies": len(res["plies"]), "fen": res["finalFen"],
+                   "opening": op[1] if op else None, "eco": op[0] if op else None, "bookPlies": book}
+        res["meta"] = summary
+        STORE.save_review(res["id"], res, {"source": "played", "summary": summary})
+        job.update(done=True, game=res, gameId=res["id"])
+    except Exception as e:  # report to the page instead of dying silently
+        job.update(done=True, error=str(e))
+
+
+RUNNING = {}            # game id -> job id, so pressing Review twice reuses the same job
+
+
+def cc_review_job(jid, gid):
+    depth = review_depth()
+    job = JOBS[jid]
+    try:
+        user = STORE.config().get("username")
+        if not user:
+            raise ValueError("Set your chess.com username first.")
+        raw = STORE.find_game(user, gid)
+        game = chess.pgn.read_game(io.StringIO(raw["pgn"]))
+        total = sum(1 for _ in game.mainline_moves())
+        job["progress"] = [0, total]
+
+        def progress(i, n):
+            job["progress"] = [i, n]
+
+        with REVIEW.lock:
+            res = AG.analyze_game(game, user.lower(), REVIEW.e, depth, progress=progress, multipv=2)
+            if res is None:
+                raise ValueError("This game isn't one of yours.")
+            job.update(progress=[total, total], stage="mistakes")
+            AG.enrich({"games": [res]}, REVIEW.e, depth)
+        meta = chesscom.summarize(raw, user, {})
+        ucis = [p["uci"] for p in res.get("plies", []) if p.get("uci")]
+        try:
+            exp_book = openings.book_plies(ucis, explorer=True)
+        except Exception:
+            exp_book = 0
+        book = max(meta.get("bookPlies", 0), res.get("bookPlies", 0), exp_book)
+        meta["bookPlies"] = book
+        res["bookPlies"] = book
+        res.update(id=gid, source="chesscom", meta=meta, depth=depth)
+        STORE.save_review(gid, res, {"source": "chesscom"})
+        job.update(done=True, gameId=gid)
+    except Exception as e:
+        job.update(done=True, error=str(e))
+    finally:
+        RUNNING.pop(gid, None)
+
+
+def game_moves(gid):
+    """A not-yet-reviewed game: just the moves, positions and clocks, so it can be viewed before Review."""
+    user = STORE.config().get("username")
+    raw = STORE.find_game(user, gid)
+    game = chess.pgn.read_game(io.StringIO(raw["pgn"]))
+    board, plies = game.board(), []
+    for node in game.mainline():
+        plies.append({"fen": board.fen(), "n": board.fullmove_number, "w": board.turn == chess.WHITE,
+                      "san": board.san(node.move), "uci": node.move.uci(), "clk": node.clock()})
+        board.push(node.move)
+    meta = chesscom.summarize(raw, user, STORE.index())
+    h = game.headers
+    return {"id": gid, "source": "chesscom", "meta": meta, "plies": plies, "finalFen": board.fen(),
+            "white": h.get("White"), "black": h.get("Black"), "result": h.get("Result"), "termination": h.get("Termination", ""),
+            "date": h.get("Date"), "timeControl": h.get("TimeControl", ""), "myWhite": meta["myWhite"], "unreviewed": True}
+
+
+AVATARS = {}            # lowercase username -> avatar url (or None), also kept in data/avatars.json
+
+
+def opponent_avatar(name):
+    """chess.com profile picture of any player, looked up once and remembered (the app never stores it elsewhere)."""
+    if not name or not re.fullmatch(r"[a-z0-9_-]{2,40}", name):
+        return None
+    path = os.path.join(STORE.root, "avatars.json")
+    if not AVATARS:
+        try:
+            AVATARS.update(json.load(open(path)))
+        except (OSError, ValueError):
+            pass
+    if name in AVATARS:
+        return AVATARS[name]
+    if STORE.offline:
+        return None
+    try:
+        url = chesscom.profile(name).get("avatar")
+    except Exception:
+        return None             # network trouble: ask again next time instead of caching a miss
+    AVATARS[name] = url
+    try:
+        with open(path, "w") as f:
+            json.dump(AVATARS, f)
+    except OSError:
+        pass
+    return url
+
+
+PLAYERS = {}            # game id -> (white, black) lowercase names, so ownership checks don't reload every review
+
+
+def _players(gid, meta):
+    if gid not in PLAYERS:
+        s = meta.get("summary")
+        if s:
+            names = (s["white"]["name"], s["black"]["name"])
+        else:
+            r = STORE.load_review(gid) or {}
+            names = (r.get("white") or "", r.get("black") or "")
+        PLAYERS[gid] = tuple((n or "").lower() for n in names)
+    return PLAYERS[gid]
+
+
+def is_mine(gid, meta, user):
+    """A review belongs to the signed-in profile only when that player took part in the game."""
+    return bool(user) and user.lower() in _players(gid, meta)
+
+
+def all_reviews():
+    user = STORE.config().get("username")
+    out = []
+    for gid, meta in STORE.index().items():
+        if not is_mine(gid, meta, user):
+            continue
+        r = STORE.load_review(gid)
+        if r:
+            out.append(r)
+    return out
+
+
+def history(refresh=False):
+    """Pulled games + reviewed games (+ games played in the app). Nothing is fetched here except the
+    months the pulled games live in (the current month is re-checked when refresh is set)."""
+    cfg = STORE.config()
+    user = cfg.get("username")
+    if not user:
+        return {"user": None, "games": []}
+    idx = STORE.index()
+    games, seen = [], set()
+    for g in STORE.pulled_games(user):
+        s = chesscom.summarize(g, user, idx)
+        games.append(s)
+        seen.add(s["id"])
+    for gid, meta in idx.items():                   # reviewed games (chess.com or played here) not in the pulled list
+        if gid in seen or not is_mine(gid, meta, user):
+            continue
+        if meta.get("source") == "played" and meta.get("summary"):
+            s = dict(meta["summary"])
+        else:
+            r = STORE.load_review(gid)
+            if not r:
+                continue
+            s = chesscom.summary_from_review(gid, r)
+        s.update(reviewed=True, accW=meta.get("accW"), accB=meta.get("accB"))
+        games.append(s)
+    for g in games:
+        g["reviewing"] = g["id"] in RUNNING
+    games.sort(key=lambda g: g.get("end") or 0, reverse=True)
+    return {"user": user, "profile": cfg.get("profile"), "offline": STORE.offline, "games": games,
+            "pulled": len(STORE.pulled(user))}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/review.html"):
+            with open(os.path.join(HERE, "review.html"), "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+        elif path == "/favicon.svg":
+            import chess.svg as csvg
+            body = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">{csvg.PIECES["N"]}</svg>'.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/api/ping":
+            self.send_json({"ok": True, "engine": LIVE.name, "levels": LEVELS})
+        elif path == "/api/config":
+            cfg = dict(STORE.config())
+            cfg["hasLichessToken"] = bool(cfg.get("lichessToken"))
+            cfg.pop("lichessToken", None)
+            self.send_json(cfg)
+        elif path == "/api/avatar":
+            name = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("u", [""])[0].strip().lower()
+            self.send_json({"avatar": opponent_avatar(name)})
+        elif path == "/api/storage":
+            self.send_json(STORE.storage())
+        elif path == "/api/rebook-status":
+            with REBOOK_LOCK:
+                st = dict(REBOOK_STATE)
+            st["explorer"] = explorer.status()
+            self.send_json(st)
+        elif path == "/api/background":
+            bg = os.path.join(STORE.root, "background.jpg")
+            if not os.path.exists(bg):
+                self.send_json({"error": "no background"}, 404)
+                return
+            with open(bg, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=31536000")
+            self.end_headers()
+            self.wfile.write(data)
+        elif path == "/api/history":
+            try:
+                self.send_json(history("refresh=1" in self.path))
+            except chesscom.NotFound as e:
+                self.send_json({"error": str(e)}, 404)
+            except Exception as e:
+                self.send_json({"error": "Couldn't reach chess.com: " + str(e)}, 502)
+        elif path == "/api/game":
+            try:
+                self.send_json(game_moves(self.path.partition("id=")[2]))
+            except chesscom.NotFound as e:
+                self.send_json({"error": str(e)}, 404)
+        elif path == "/api/reviews":
+            self.send_json(all_reviews())
+        elif path == "/api/review-data":
+            gid = self.path.partition("id=")[2]
+            r = STORE.load_review(gid)
+            self.send_json(r if r else {"error": "not reviewed yet"}, 200 if r else 404)
+        elif path == "/api/played":
+            with PLAYED_LOCK:
+                self.send_json(load_played())
+        elif path == "/api/job":
+            jid = self.path.partition("id=")[2]
+            job = JOBS.get(jid)
+            self.send_json(job if job else {"error": "unknown job"}, 200 if job else 404)
+        elif path == "/api/pieces":
+            sets = []
+            if os.path.isdir(PIECES_DIR):
+                for entry in sorted(os.listdir(PIECES_DIR)):
+                    entry_path = os.path.join(PIECES_DIR, entry)
+                    if os.path.isdir(entry_path) and re.fullmatch(r"[a-z0-9-]+", entry):
+                        try:
+                            files = set(os.listdir(entry_path))
+                            if REQUIRED_PIECES.issubset(files):
+                                sets.append(entry)
+                        except OSError:
+                            pass
+            self.send_json({"sets": sorted(sets)})
+        elif path.startswith("/pieces/"):
+            m = re.fullmatch(r"^/pieces/([a-z0-9-]+)/([wb][KQRBNP]\.svg)$", path)
+            if not m:
+                self.send_json({"error": "not found"}, 404)
+                return
+            set_name, file_name = m.group(1), m.group(2)
+            file_path = os.path.join(PIECES_DIR, set_name, file_name)
+            real_pieces_dir = os.path.realpath(PIECES_DIR)
+            real_file_path = os.path.realpath(file_path)
+            if not (real_file_path.startswith(real_pieces_dir + os.sep) and os.path.isfile(real_file_path)):
+                self.send_json({"error": "not found"}, 404)
+                return
+            with open(real_file_path, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+        elif path == "/api/backgrounds":
+            scenes = set()
+            if os.path.isdir(BACKGROUNDS_DIR):
+                for entry in os.listdir(BACKGROUNDS_DIR):
+                    stem, ext = os.path.splitext(entry)
+                    if ext in (".jpg", ".svg") and not stem.endswith("-t") and re.fullmatch(r"[a-z0-9-]+", stem):
+                        scenes.add(stem)
+            self.send_json({"scenes": sorted(scenes)})
+        elif path.startswith("/backgrounds/"):
+            m = re.fullmatch(r"^/backgrounds/([a-z0-9-]+)\.(svg|jpg)$", path)
+            if not m:
+                self.send_json({"error": "not found"}, 404)
+                return
+            stem, ext = m.group(1), m.group(2)
+            file_path = os.path.join(BACKGROUNDS_DIR, stem + "." + ext)
+            real_bg_dir = os.path.realpath(BACKGROUNDS_DIR)
+            real_file_path = os.path.realpath(file_path)
+            if not (real_file_path.startswith(real_bg_dir + os.sep) and os.path.isfile(real_file_path)):
+                self.send_json({"error": "not found"}, 404)
+                return
+            with open(real_file_path, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg" if ext == "jpg" else "image/svg+xml")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+        else:
+            self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self):
+        try:
+            p = self.body()
+            if self.path == "/api/analyse":
+                self.send_json(analyse(p["fen"], p.get("multipv", 3), p.get("ms", 400)))
+            elif self.path == "/api/bot":
+                self.send_json({"uci": bot_move(p["fen"], p.get("level", 4))})
+            elif self.path == "/api/config":
+                cfg = dict(STORE.config())
+                if "removeAccount" in p and isinstance(p["removeAccount"], str):
+                    rem_user = p["removeAccount"].strip().lower()
+                    remaining = [a for a in cfg.get("accounts", []) if a.get("username", "").lower() != rem_user]
+                    cfg["accounts"] = remaining
+                    if (cfg.get("username") or "").lower() == rem_user:
+                        if remaining:
+                            next_user = remaining[0]["username"]
+                            try:
+                                prof = chesscom.profile(next_user)
+                            except Exception:
+                                prof = {"username": next_user, "avatar": remaining[0].get("avatar")}
+                            cfg["username"] = prof["username"]
+                            cfg["profile"] = prof
+                            remaining[0]["avatar"] = prof.get("avatar")
+                        else:
+                            cfg["username"] = None
+                            cfg["profile"] = None
+                if "username" in p and p["username"].strip():
+                    new_user = p["username"].strip()
+                    try:
+                        prof = chesscom.profile(new_user)
+                    except Exception as e:
+                        if STORE.offline:
+                            known = next((a for a in cfg.get("accounts", []) if a.get("username", "").lower() == new_user.lower()), None)
+                            if known:
+                                prof = {"username": known["username"], "avatar": known.get("avatar")}
+                            elif (cfg.get("username") or "").lower() == new_user.lower() and cfg.get("profile"):
+                                prof = cfg["profile"]
+                            else:
+                                raise
+                        else:
+                            raise
+                    cfg["username"] = prof["username"]
+                    cfg["profile"] = prof
+                    accounts = cfg.get("accounts", [])
+                    found = False
+                    for acc in accounts:
+                        if acc.get("username", "").lower() == prof["username"].lower():
+                            acc["username"] = prof["username"]
+                            acc["avatar"] = prof.get("avatar")
+                            found = True
+                            break
+                    if not found:
+                        accounts.append({"username": prof["username"], "avatar": prof.get("avatar")})
+                    cfg["accounts"] = accounts
+                if "explorer" in p:
+                    cfg["explorer"] = bool(p["explorer"])
+                if "depth" in p:
+                    cfg["depth"] = max(10, min(22, int(p["depth"])))
+                if "lichessToken" in p:
+                    tok = p["lichessToken"].strip() if isinstance(p["lichessToken"], str) else ""
+                    if tok:
+                        cfg["lichessToken"] = tok
+                    else:
+                        cfg.pop("lichessToken", None)
+                STORE.save_config(cfg)
+                configure_explorer()
+                resp = dict(cfg)
+                resp["hasLichessToken"] = bool(resp.get("lichessToken"))
+                resp.pop("lichessToken", None)
+                self.send_json(resp)
+            elif self.path == "/api/background":
+                import base64
+                head, _, b64 = p.get("data", "").partition(",")
+                if not head.startswith("data:image/jpeg") or len(b64) > 12_000_000:
+                    raise ValueError("Send a JPEG under 9 MB.")
+                with open(os.path.join(STORE.root, "background.jpg"), "wb") as f:
+                    f.write(base64.b64decode(b64))
+                self.send_json({"ok": True})
+            elif self.path == "/api/pull":
+                user = STORE.config().get("username")
+                if not user:
+                    raise ValueError("Set your chess.com username first.")
+                added = STORE.pull(user, p.get("count", 20), skip_ids=STORE.index().keys(), only_newer=bool(p.get("sync")))
+                self.send_json({"added": len(added), "history": history()})
+            elif self.path == "/api/review-game":
+                gid = p.get("id", "")
+                if STORE.has_review(gid):
+                    self.send_json({"cached": True, "gameId": gid})
+                elif gid in RUNNING:
+                    self.send_json({"job": RUNNING[gid]})
+                else:
+                    jid = uuid.uuid4().hex[:12]
+                    JOBS[jid] = {"id": jid, "done": False, "progress": [0, 0], "stage": "moves", "gameId": gid}
+                    RUNNING[gid] = jid
+                    threading.Thread(target=cc_review_job, args=(jid, gid), daemon=True).start()
+                    self.send_json({"job": jid})
+            elif self.path == "/api/review":
+                jid = uuid.uuid4().hex[:12]
+                JOBS[jid] = {"id": jid, "done": False, "progress": [0, len(p.get("moves", []))], "stage": "moves"}
+                threading.Thread(target=review_job, args=(jid, p), daemon=True).start()
+                self.send_json({"job": jid})
+            elif self.path == "/api/book":
+                ucis = p.get("ucis", [])
+                fen = p.get("fen")
+                use_exp = bool(p.get("explorer", False))
+                plies = openings.book_plies(ucis, start_fen=fen, explorer=use_exp)
+                op = openings.opening_of(ucis, start_fen=fen)
+                self.send_json({"plies": plies, "opening": [op[0], op[1]] if op else None})
+            elif self.path == "/api/clean-cache":
+                freed = STORE.clean_cache(max_age_days=0 if p.get("all") else 7)
+                self.send_json({"freed": freed, "storage": STORE.storage()})
+            elif self.path == "/api/rebook":
+                with REBOOK_LOCK:
+                    if not REBOOK_STATE["running"]:
+                        REBOOK_STATE["running"] = True
+                        REBOOK_STATE["done"] = 0
+                        REBOOK_STATE["total"] = 0
+                        REBOOK_STATE["changed"] = 0
+                        threading.Thread(target=_rebook_worker, daemon=True).start()
+                self.send_json({"ok": True})
+            else:
+                self.send_json({"error": "not found"}, 404)
+        except chesscom.NotFound as e:
+            self.send_json({"error": str(e)}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e)}, 400)
+
+
+def serve(port, data_dir, engine_path=None, offline=False):
+    """Start everything (store, one Stockfish, HTTP server on 127.0.0.1) and return the server; the caller runs serve_forever()."""
+    global LIVE, BOT, REVIEW, STORE
+    os.makedirs(APPDIR, exist_ok=True)
+    STORE = chesscom.Store(data_dir, offline=offline)
+    STORE.refresh_accuracies()
+    STORE.clean_cache()                 # month downloads older than a week are only a cache
+    configure_explorer()
+    cores = os.cpu_count() or 4
+    LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(4, cores // 2)), 256)     # one process for everything
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def shutdown_engine():
+    if LIVE:
+        LIVE.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--engine", default=None, help="path to Stockfish (default: the bundled one, else ~/stockfish, else PATH)")
+    ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--data", default=os.path.join(APPDIR, "data"), help="settings, cached archives and reviews")
+    ap.add_argument("--offline", action="store_true", help="use only cached chess.com data, never the network")
+    args = ap.parse_args()
+    server = serve(args.port, args.data, args.engine, args.offline)
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"Chess trainer running at {url}  (Ctrl+C to stop)", flush=True)
+    if not args.no_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        shutdown_engine()
+
+
+if __name__ == "__main__":
+    main()

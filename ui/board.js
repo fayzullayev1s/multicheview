@@ -1,0 +1,171 @@
+// ================================================================== board (pieces, arrows, drag & drop, premoves)
+const Board = (() => {
+  const el = $("board"), sqL = $("sqs"), pcL = $("pcs"), arL = $("arrows"), uaL = $("uarrows"), bdL = $("badges");
+  let o = { fen: Chess.START, flip: false, hl: {}, arrows: [], badge: null }, pos = P0(Chess.START), key = "";
+  let inter = null, sel = null, drag = null, rdown = null, promoOpen = null, lastAltKey = false;
+  let uArrows = [], uMarks = {};
+  const UCOL = { o: "rgba(255,170,0,.85)", g: "rgba(130,190,70,.88)", b: "rgba(72,162,255,.88)", r: "rgba(240,72,60,.88)" };
+  const UMARK = { o: "rgba(235,97,80,.8)", g: "rgba(130,190,70,.8)", b: "rgba(72,162,255,.8)", r: "rgba(235,97,80,.8)" };
+  const cell = (s) => { const i = Chess.parseSq(s), f = i & 7, r = i >> 3; return o.flip ? [7 - f, 7 - r] : [f, r]; };
+  const moves = () => (!inter ? [] : inter.premove ? inter._pm || (inter._pm = Chess.premoves(inter.pos, inter.white)) : inter.pos.legal());
+  const targets = (s) => [...new Set(moves().filter((m) => Chess.name(m.from) === s).map((m) => Chess.name(m.to)))];
+  const own = (s) => { const c = pos.b[Chess.parseSq(s)]; return !!c && (c === c.toUpperCase()) === (inter.premove ? inter.white : inter.pos.white); };
+
+  function render(opts) {
+    o = Object.assign({ hl: {}, arrows: [], badge: null, anim: null, captured: null, burst: null }, opts);
+    pos = P0(o.fen);
+    const k = o.fen.split(" ")[0] + o.flip;
+    if (k !== key) { uArrows = []; uMarks = {}; key = k; }
+    sel = null; closePromo();
+    drawSquares();
+    let ph = "";
+    pos.b.forEach((c, i) => {
+      if (!c) return; const f = i & 7, r = i >> 3, [x, y] = o.flip ? [7 - f, 7 - r] : [f, r];
+      ph += `<div class="pc" data-sq="${Chess.name(i)}" style="background-image:url(${pieceSrc(c)});transform:translate(${x * 100}%,${y * 100}%)"></div>`;
+    });
+    if (o.captured && o.anim && ANIM_MS[Settings.anim]) {
+      const [x, y] = cell(o.captured.sq);
+      ph += `<div class="pc fade" style="background-image:url(${pieceSrc(o.captured.piece)});transform:translate(${x * 100}%,${y * 100}%)"></div>`;
+    }
+    pcL.innerHTML = ph;
+    if (o.anim && ANIM_MS[Settings.anim]) o.anim.forEach(({ from, to }) => {
+      const pe = pcL.querySelector(`.pc[data-sq="${to}"]:not(.fade)`); if (!pe) return;
+      const [fx, fy] = cell(from), [tx, ty] = cell(to);
+      pe.style.transition = "none"; pe.style.transform = `translate(${fx * 100}%,${fy * 100}%)`; pe.style.zIndex = 5;
+      pe.getBoundingClientRect();
+      pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`;
+      setTimeout(() => { pe.style.zIndex = ""; }, ANIM_MS[Settings.anim] + 30);
+    });
+    arL.innerHTML = o.arrows.map((a) => arrow(a.from, a.to, a.color, a.op)).join("");
+    drawUser();
+    drawBadges();
+    el.classList.toggle("interactive", !!inter);
+  }
+  function drawBadges() {
+    let bh = "";
+    if (o.badge) { const [x, y] = cell(o.badge.sq); bh += `<div class="mbadge" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%;background:${o.badge.color}">${o.badge.html || esc(o.badge.sym)}</div>`; }
+    if (o.burst) { const [x, y] = cell(o.burst.sq); bh += `<div class="burst" style="left:${x * 12.5}%;top:${y * 12.5}%">` + Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg;background:${o.burst.color}"></i>`).join("") + "</div>"; }
+    bdL.innerHTML = bh;
+  }
+  function drawSquares() {
+    const tg = sel ? targets(sel) : [], chk = pos.inCheck() ? Chess.name(pos.king(pos.white)) : null;
+    let h = "";
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const f = o.flip ? 7 - x : x, r = o.flip ? 7 - y : y, i = r * 8 + f, s = Chess.name(i);
+      const marks = o.hl[s] || [], tint = marks.find((m) => m.startsWith("tint:"));
+      const cls = ["sq", (f + r) % 2 === 0 ? "l" : "d"].concat(marks.filter((m) => !m.startsWith("tint:")));
+      if (sel === s) cls.push("sel");
+      if (s === chk) cls.push("check");
+      if (tg.includes(s) && Settings.legalMoves !== false) cls.push(pos.b[i] ? "cap" : "dot");
+      h += `<div class="${cls.join(" ")}" data-sq="${s}">` + (tint ? `<div class="tint" style="background:${tint.slice(5)}"></div>` : "") + (uMarks[s] ? `<div class="um" style="background:${UMARK[uMarks[s]]}"></div>` : "") +
+        (x === 0 ? `<span class="co rk">${8 - r}</span>` : "") + (y === 7 ? `<span class="co fl">${"abcdefgh"[f]}</span>` : "") + "</div>";
+    }
+    sqL.innerHTML = h;
+  }
+  function arrow(from, to, color, op = 0.82) {
+    const [x1, y1] = cell(from), [x2, y2] = cell(to);
+    const ax = x1 + 0.5, ay = y1 + 0.5, bx = x2 + 0.5, by = y2 + 0.5, dx = x2 - x1, dy = y2 - y1;
+    const w = 0.24, hw = 0.32, hl = 0.44;
+    const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+    let pts, lx, ly;                               // pts = shaft polyline, (lx, ly) = direction of the last leg
+    if (knight) {
+      const cx = Math.abs(dy) > Math.abs(dx) ? ax : bx, cy = Math.abs(dy) > Math.abs(dx) ? by : ay;
+      pts = [[ax, ay], [cx, cy]]; lx = bx - cx; ly = by - cy;
+    } else { pts = [[ax, ay]]; lx = bx - ax; ly = by - ay; }
+    const L = Math.hypot(lx, ly) || 1, ux = lx / L, uy = ly / L, ex = bx - ux * hl, ey = by - uy * hl;
+    if (!knight) { const s0 = Math.hypot(bx - ax, by - ay); pts[0] = [ax + ux * Math.min(0.15, s0 / 4), ay + uy * Math.min(0.15, s0 / 4)]; }
+    pts.push([ex, ey]);
+    const nx = -uy, ny = ux, head = [[ex + nx * hw, ey + ny * hw], [bx, by], [ex - nx * hw, ey - ny * hw]];
+    const P = (p) => p.map((q) => q[0].toFixed(3) + "," + q[1].toFixed(3)).join(" ");
+    return `<g opacity="${op}"><polyline points="${P(pts)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><polygon points="${P(head)}" fill="${color}" stroke="${color}" stroke-width="0.04" stroke-linejoin="round"/></g>`;
+  }
+  function drawUser() {
+    uaL.innerHTML = uArrows.map((a) => arrow(a.from, a.to, UCOL[a.c], 1)).join("");
+  }
+  function sqAt(cx, cy) {
+    const r = el.getBoundingClientRect(), x = Math.floor(((cx - r.left) / r.width) * 8), y = Math.floor(((cy - r.top) / r.height) * 8);
+    if (x < 0 || x > 7 || y < 0 || y > 7) return null;
+    return o.flip ? Chess.name((7 - y) * 8 + (7 - x)) : Chess.name(y * 8 + x);
+  }
+  function tryMove(from, to, dropped) {
+    const c = moves().filter((m) => Chess.name(m.from) === from && Chess.name(m.to) === to);
+    if (!c.length) return false;
+    if (c.length > 1 && !inter.premove) {
+      if (Settings.autoQueen && !(lastAltKey || (window.event && window.event.altKey))) {
+        const q = c.find((m) => m.promo === "q") || c[0];
+        commit(q, dropped);
+        return true;
+      }
+      openPromo(c, to, dropped); return true;
+    }
+    commit(c[0], dropped); return true;
+  }
+  function commit(m, dropped) { sel = null; const i = inter; i.onMove(i.pos.uci(m), m, dropped); }
+  function openPromo(cands, to, dropped) {
+    const [x, y] = cell(to), down = y === 0, white = inter.pos.white;
+    const host = document.createElement("div"); host.className = "promo";
+    host.innerHTML = ["q", "n", "r", "b"].map((p, i) => `<div class="po" data-p="${p}" style="left:${x * 12.5}%;top:${(down ? y + i : y - i) * 12.5}%;background-image:url(${pieceSrc(white ? p.toUpperCase() : p)})"></div>`).join("");
+    host.addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); const po = e.target.closest(".po"); closePromo();
+      if (po) { const m = cands.find((c) => c.promo === po.dataset.p); if (m) commit(m, dropped); } else drawSquares();
+    });
+    el.appendChild(host); promoOpen = host;
+  }
+  function closePromo() { if (promoOpen) { promoOpen.remove(); promoOpen = null; } }
+  function snapBack() { render(Object.assign({}, o, { anim: null, captured: null, burst: null, badge: o.badge })); }
+
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("pointerdown", (e) => {
+    lastAltKey = !!e.altKey;
+    Sound.unlock();
+    const s = sqAt(e.clientX, e.clientY); if (!s) return;
+    if (e.button === 2 && inter && inter.premove && inter.hasPremove) { inter.onCancel(); return; }   // right-click cancels a premove
+    if (e.button === 2) { rdown = { sq: s, c: e.shiftKey ? "g" : e.altKey ? "b" : e.ctrlKey || e.metaKey ? "r" : "o" }; return; }
+    if (e.button !== 0) return;
+    if (uArrows.length || Object.keys(uMarks).length) { uArrows = []; uMarks = {}; drawUser(); drawSquares(); }
+    if (!inter) return;
+    if (sel && s !== sel && tryMove(sel, s, false)) return;
+    if (own(s) && targets(s).length) {
+      sel = s; drawSquares();
+      drag = { s, pe: pcL.querySelector(`.pc[data-sq="${s}"]:not(.fade)`), x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* released already */ }
+    } else if (sel) { sel = null; drawSquares(); }
+    else if (inter.premove && inter.hasPremove) inter.onCancel();
+    else if (pos.b[Chess.parseSq(s)]) Sound.play("illegal", 0.5);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
+    if (!drag.moved && drag.pe) { drag.ghost = drag.pe.cloneNode(); drag.ghost.classList.add("ghost"); pcL.appendChild(drag.ghost); }
+    drag.moved = true;
+    const r = el.getBoundingClientRect(), size = r.width / 8;
+    if (drag.pe) { drag.pe.classList.add("drag"); drag.pe.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px)`; }
+    const s = sqAt(e.clientX, e.clientY);
+    sqL.querySelectorAll(".hover").forEach((n) => n.classList.remove("hover"));
+    if (s) { const n = sqL.querySelector(`[data-sq="${s}"]`); if (n) n.classList.add("hover"); }
+  });
+  el.addEventListener("pointerup", (e) => {
+    lastAltKey = !!e.altKey;
+    if (e.button === 2 && rdown) {
+      const s = sqAt(e.clientX, e.clientY), d = rdown; rdown = null; if (!s) return;
+      if (s === d.sq) { if (uMarks[s] === d.c) delete uMarks[s]; else uMarks[s] = d.c; drawSquares(); }
+      else { const i = uArrows.findIndex((a) => a.from === d.sq && a.to === s); if (i >= 0 && uArrows[i].c === d.c) uArrows.splice(i, 1); else { if (i >= 0) uArrows.splice(i, 1); uArrows.push({ from: d.sq, to: s, c: d.c }); } drawUser(); }
+      return;
+    }
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    const s = sqAt(e.clientX, e.clientY);
+    if (s && s !== d.s && tryMove(d.s, s, true)) { if (d.ghost) d.ghost.remove(); return; }
+    snapBack(); if (s && s !== d.s) Sound.play("illegal", 0.6);
+  });
+  el.addEventListener("pointercancel", () => { if (drag) { drag = null; snapBack(); } });
+  return {
+    render, refresh: () => render(Object.assign({}, o, { anim: null, captured: null, burst: null })),
+    setInteractive(i) { inter = i; sel = null; },
+    setBadge(b) { o.badge = b; o.burst = null; drawBadges(); },
+    get flip() { return o.flip; },
+    get busy() { return !!drag || !!promoOpen; },   // don't redraw under the user's hand
+  };
+})();
+

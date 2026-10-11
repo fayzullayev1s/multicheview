@@ -1,0 +1,1279 @@
+// ================================================================== routing: #/history, #/game/<id>, #/play, #/practice, #/insights, #/settings, #/welcome
+function go(path, replace) { const h = "#/" + path; if (location.hash !== h) { replace ? history.replaceState(null, "", h) : history.pushState(null, "", h); } }
+function showView(id) { ["vWelcome", "vPage", "vBoard"].forEach((v) => $(v).classList.toggle("on", v === id)); }
+function markNav(route) {
+  const isPz = ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(route);
+  document.querySelectorAll(".navi").forEach((b) => b.classList.toggle("on", (isPz && (b.dataset.route === "puzzles" || b.dataset.route === "practice")) || b.dataset.route === route || (route === "game" && b.dataset.route === "history")));
+}
+async function route() {
+  const h = (location.hash || "").replace(/^#\/?/, ""), [name, ...rest] = h.split("/");
+  hideToastIfStale();
+  if (typeof closePuzzlesFlyout === "function") closePuzzlesFlyout(true);
+  if (typeof closeAccountPopup === "function") closeAccountPopup();
+  if (typeof updateSrsBadges === "function") updateSrsBadges();
+  if (!API.on) return renderWelcome("noapp");
+  const cfg = LIB.config || (LIB.config = await api("/api/config").catch(() => ({})));
+  if (typeof updateUserChip === "function") updateUserChip();
+  if (!cfg.username && name !== "settings") return renderWelcome();
+  App.route = name || "history"; markNav(App.route);
+  if (App.route !== "play") stopClock();
+  if (App.route === "history" || !name) return renderHistory();
+  if (App.route === "game") { const id = rest.join("/"); if (!R.g || R.g.id !== id) return openGame(id); showView("vBoard"); return showReview(null); }
+  if (App.route === "play") { showView("vBoard"); if (PL.state === "playing" && PL.clock) PL.last = performance.now(); return showPlay(null); }
+  if (App.route === "practice" || App.route === "puzzles") { showView("vBoard"); await loadAllReviews().catch(() => {}); if (!(P.source === "practice" && P.z)) { buildQueue(); P.source = "practice"; return startPuzzle(P.queue[0] || null, "practice"); } return showSolve(null); }
+  if (App.route === "daily") return routeDaily();
+  if (App.route === "rush") return routeRush();
+  if (App.route === "battle") return routeBattle();
+  if (App.route === "custom") return routeCustom();
+  if (App.route === "insights") { showView("vPage"); $("page").innerHTML = `<div class="empty"><span class="spinner"></span></div>`; await loadAllReviews().catch(() => {}); return renderInsights(); }
+  if (App.route === "settings") { showView("vPage"); return renderSettings(); }
+  go("history", true); renderHistory();
+}
+let lastToastRoute = null;
+function hideToastIfStale() { /* toasts survive navigation on purpose (review ready, etc.) */ }
+
+// ================================================================== welcome (first run: ask for the chess.com username)
+function renderWelcome(mode) {
+  showView("vWelcome"); markNav(null);
+  HV.exhausted = false;
+  const langs = Object.keys(I18N).map((l) => `<button data-lang="${l}" class="${Settings.lang === l ? "on" : ""}">${I18N[l]["lang.name"] || l}</button>`).join("");
+  $("vWelcome").innerHTML = `<div class="welcome"><div class="wbox">
+    <div class="hero" style="background-image:url(${PIECES.N})"></div>
+    <h2>${t("welcome.title")}</h2><p>${mode === "noapp" ? t("welcome.noapp") : t("welcome.sub")}</p>
+    ${mode === "noapp" ? "" : `<form id="wForm"><div class="field"><span class="pre">chess.com/</span><input id="wUser" autocomplete="off" spellcheck="false" placeholder="${t("welcome.ph")}" value="${esc(store.get("username", ""))}"></div>
+    <div class="werr" id="wErr"></div>
+    <button class="btn green wide" id="wGo" type="submit">${t("welcome.go")}</button></form>
+    <p class="small muted" style="margin:14px 0 0">${t("welcome.first30")}</p>
+    <p class="small muted" style="margin:8px 0 0">${t("welcome.privacy")}</p>`}
+    <div class="langs">${langs}</div></div></div>`;
+  $("vWelcome").querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { Settings.lang = b.dataset.lang; applySettings(); applyI18n(); renderWelcome(mode); });
+  const f = $("wForm"); if (!f) return;
+  $("wUser").focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault(); Sound.unlock();
+    const u = $("wUser").value.trim(); if (!u) return;
+    $("wGo").innerHTML = `<span class="spinner"></span> ${t("welcome.loading")}`; $("wGo").disabled = true; $("wErr").textContent = "";
+    try {
+      LIB.config = await api("/api/config", { username: u }); store.set("username", LIB.config.username);
+      HV.exhausted = false;
+      $("wGo").innerHTML = `<span class="spinner"></span> ${t("pull.loading")}`;
+      const j = await api("/api/pull", { count: PAGE });
+      LIB.history = j.history; Sound.play("start"); go("history"); route();
+    } catch (err) { $("wErr").textContent = err.message; $("wGo").disabled = false; $("wGo").textContent = t("welcome.go"); Sound.play("illegal"); }
+  };
+}
+
+// ================================================================== game history (like the archive page you know)
+const PAGE = 30;
+const HV = { tab: "all", tc: "all", sort: "new", q: "", shown: PAGE, exhausted: false, pulling: false };
+function moreBoxHTML(list) {
+  const unrevealed = Math.max(0, list.length - HV.shown);
+  const canPull = (HV.tab === "all" || HV.tab === "chesscom") && !HV.q && HV.tc === "all";
+  if (unrevealed > 0 || (canPull && !HV.exhausted)) {
+    const btnContent = HV.pulling ? `<span class="spinner"></span> ${t("hist.loading_more")}` : t("hist.more_btn");
+    return `<div class="hmore"><button class="btn" data-act="hist-more"${HV.pulling ? " disabled" : ""}>${btnContent}</button><div style="width:36px;height:1px;background:var(--line);margin-top:2px"></div></div>`;
+  }
+  if (canPull && HV.exhausted) {
+    return `<div class="hmore"><div class="small muted">${t("hist.no_more")}</div></div>`;
+  }
+  return "";
+}
+async function pullNextBatch(revealBatch) {
+  HV.pulling = true;
+  renderHistory();
+  try {
+    const j = await api("/api/pull", { count: PAGE });
+    LIB.history = j.history;
+    LIB.history.stale = false;
+    if (j.added === 0) {
+      HV.exhausted = true;
+    } else {
+      if (revealBatch) HV.shown += PAGE;
+      Sound.play("notify");
+      toast(tn("pull.added", j.added));
+    }
+  } catch (e) {
+    toast(esc(e.message));
+  } finally {
+    HV.pulling = false;
+    renderHistory();
+  }
+}
+async function onHistMore() {
+  if (HV.pulling) return;
+  const list = filteredGames();
+  const unrevealed = Math.max(0, list.length - HV.shown);
+  const canPull = (HV.tab === "all" || HV.tab === "chesscom") && !HV.q && HV.tc === "all" && !HV.exhausted;
+  if (unrevealed > 0) {
+    HV.shown += PAGE;
+    const remainingAfter = Math.max(0, list.length - HV.shown);
+    if (remainingAfter < PAGE && canPull) {
+      return pullNextBatch(false);
+    }
+    return renderHistory();
+  }
+  if (canPull) {
+    return pullNextBatch(true);
+  }
+}
+async function loadHistory(refresh) {
+  LIB.history = await api("/api/history" + (refresh ? "?refresh=1" : ""));
+  LIB.history.stale = false; return LIB.history;
+}
+function thumbSVG(fen, flip) {
+  if (!fen) return `<svg class="thumb" viewBox="0 0 8 8"></svg>`;
+  const [l, d] = THEMES_BOARD[Settings.theme] || THEMES_BOARD.green, b = P0(fen).b;
+  let s = "";
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const x = flip ? 7 - f : f, y = flip ? 7 - r : r, c = b[r * 8 + f];
+    s += `<rect x="${x}" y="${y}" width="1" height="1" fill="${(f + r) % 2 ? d : l}"/>` + (c ? `<image href="${PIECES[c]}" x="${x}" y="${y}" width="1" height="1"/>` : "");
+  }
+  return `<svg class="thumb" viewBox="0 0 8 8" shape-rendering="crispEdges">${s}</svg>`;
+}
+const TC_ICON = {
+  bullet: '<svg viewBox="0 0 24 24" fill="#e0b84f"><path d="M14 3 9 9l2 1-6 11 11-9-3-1 5-8z"/></svg>',
+  blitz: '<svg viewBox="0 0 24 24" fill="#f5c443"><path d="M13 2 4 14h6l-2 8 9-12h-6z"/></svg>',
+  rapid: '<svg viewBox="0 0 24 24" fill="#81b64c"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.4 3.5 2-1 1.7L11 13.4V7h2z"/></svg>',
+  daily: '<svg viewBox="0 0 24 24" fill="#f0a243"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>',
+  bot: '<svg viewBox="0 0 24 24" fill="#9ab3d6"><path d="M11 2h2v3h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM9 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM1 10h2v5H1zm20 0h2v5h-2z"/></svg>',
+};
+function tcLabel(g) {
+  const s = g.timeControl || ""; if (g.timeClass === "bot") return s && s !== "-" ? fmtTc(s) : t("hist.bot");
+  if (s.includes("/")) return tn("days_n", Math.round(+s.split("/")[1] / 86400));
+  return fmtTc(s);
+}
+function fmtTc(s) { const [b, inc] = s.split("+").map(Number); if (!b) return "–"; return inc ? `${b >= 60 ? b / 60 : b + "s"} + ${inc}` : b >= 60 ? t("hist.min", { n: b / 60 }) : b + "s"; }
+function fmtDate(sec) { if (!sec) return ""; try { return new Intl.DateTimeFormat(Settings.lang === "uz" ? "uz-Latn" : Settings.lang, { month: "short", day: "numeric", year: "numeric" }).format(new Date(sec * 1000)); } catch (e) { return new Date(sec * 1000).toDateString(); } }
+function filteredGames() {
+  const all = (LIB.history && LIB.history.games) || [], q = HV.q.toLowerCase();
+  let list = all.filter((g) => (HV.tab === "all" || (HV.tab === "bot" ? g.source === "played" : HV.tab === "reviewed" ? g.reviewed : g.source === "chesscom")) &&
+    (HV.tc === "all" || g.timeClass === HV.tc) && (!q || ((g.white.name || "") + " " + (g.black.name || "") + " " + (g.opening || "")).toLowerCase().includes(q)));
+  if (HV.sort === "old") list = list.slice().reverse();
+  return list;
+}
+function historyRow(g, i) {
+  const me = g.myWhite ? g.white : g.black, them = g.myWhite ? g.black : g.white, res = g.result;
+  const p = (x, white) => `<div class="p"><span class="sq ${white ? "w" : "b"}"></span>${esc(x.name || "?")}${x.rating ? `<span class="rt">(${x.rating})</span>` : ""}</div>`;
+  const score = (white) => (res === "D" ? "½" : (res === "W") === (white === g.myWhite) ? "1" : "0");
+  let right;
+  if (g.reviewed) right = `<div class="accs acol"><span class="${g.myWhite ? "mine" : ""}">${g.accW != null ? g.accW.toFixed(1) : "–"}</span><span class="${!g.myWhite ? "mine" : ""}">${g.accB != null ? g.accB.toFixed(1) : "–"}</span></div>`;
+  else if (g.reviewing) right = `<div class="acol revbtn"><button class="btn sm" disabled><span class="spinner" style="width:14px;height:14px;border-width:2px"></span></button></div>`;
+  else right = `<div class="acol revbtn"><button class="btn sm" data-review="${esc(g.id)}">${t("hist.review")}</button></div>`;
+  const favs = store.get("fav", {}), isFav = !!(g.id && favs[g.id]);
+  const favHeart = isFav ? ` <span title="${t("fav.remove")}"><svg viewBox="0 0 24 24" width="12" height="12" fill="#e5604f" style="vertical-align:-1px;margin-left:3px"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>` : "";
+  return `<div class="hrow" data-game="${esc(g.id)}" style="animation-delay:${Math.min(i, 12) * 25}ms">
+    ${thumbSVG(g.fen, !g.myWhite)}
+    <div class="tc">${TC_ICON[g.timeClass] || TC_ICON.rapid}<span>${esc(tcLabel(g))}</span></div>
+    <div class="pl">${p(g.white, true)}${p(g.black, false)}<div class="meta">${g.opening ? `<span>${esc(g.opening)}</span>` : ""}<span>${tn("moves_n", Math.ceil((g.plies || 0) / 2))}</span><span>${esc(howEnded(g.termination) || t("end." + (g.how || "")))}</span></div></div>
+    <div class="res2"><span>${score(true)}</span><span class="rb ${res}">${res === "W" ? "+" : res === "L" ? "−" : "="}</span><span>${score(false)}</span></div>
+    ${right}<div class="hdate">${fmtDate(g.end)}${favHeart}</div></div>`;
+}
+// Opening the history picks up whatever was played since the last visit (once per page load and account).
+async function syncNewGames() {
+  const u = LIB.config && LIB.config.username;
+  if (!API.on || !u || HV.syncedFor === u) return;
+  HV.syncedFor = u;
+  try {
+    const j = await api("/api/pull", { count: 50, sync: true });
+    LIB.history = j.history; LIB.history.stale = false;
+    if (j.added) { toast(tn("pull.added", j.added)); Sound.play("notify"); }
+  } catch (e) { /* offline or chess.com unreachable: keep showing what we already have */ }
+}
+async function renderHistory() {
+  showView("vPage"); markNav("history");
+  const pg = $("page");
+  if (HV.syncedFor !== (LIB.config && LIB.config.username)) {
+    pg.innerHTML = `<div class="empty"><span class="spinner"></span><p>${t("hist.checking")}</p></div>`;
+    await syncNewGames();
+  }
+  if (!LIB.history || LIB.history.stale) {
+    if (!LIB.history) pg.innerHTML = `<div class="empty"><span class="spinner"></span><p>${t("hist.loading")}</p></div>`;
+    try { await loadHistory(false); } catch (e) { pg.innerHTML = `<div class="empty">${esc(e.message)}<p><button class="btn" data-act="hist-retry">${t("retry")}</button></p></div>`; return; }
+  }
+  const H = LIB.history, prof = H.profile || {}, all = H.games || [], list = filteredGames();
+  const cnt = { all: all.length, chesscom: all.filter((g) => g.source === "chesscom").length, bot: all.filter((g) => g.source === "played").length, reviewed: all.filter((g) => g.reviewed).length };
+  const av = prof.avatar ? `<span class="avatar" style="background-image:url(${esc(prof.avatar)})"></span>` : `<span class="avatar">${esc((H.user || "?")[0].toUpperCase())}</span>`;
+  const stWin = window.scrollY || document.documentElement.scrollTop || 0;
+  const stPg = pg ? pg.scrollTop : 0;
+  pg.innerHTML = `<div class="hhead"><h1>${av}${t("hist.title", { user: esc(H.user) })}</h1>
+      <div style="display:flex;gap:8px;align-items:center">${H.offline ? `<span class="offl">${t("hist.offline")}</span>` : ""}</div></div>
+    <div class="htabs">${["all", "chesscom", "bot", "reviewed"].map((k) => `<button class="htab${HV.tab === k ? " on" : ""}" data-htab="${k}">${t("hist.tab." + k)} <span class="muted">${cnt[k]}</span></button>`).join("")}
+      <span class="small muted" style="margin-left:auto;align-self:center;padding:0 8px;white-space:nowrap">${t("hist.showing", { a: Math.min(HV.shown, list.length), b: list.length })}</span></div>
+    <div class="htools">
+      <select data-hv="tc">${["all", "bullet", "blitz", "rapid", "daily", "bot"].map((k) => `<option value="${k}"${HV.tc === k ? " selected" : ""}>${t("hist.tc." + k)}</option>`).join("")}</select>
+      <select data-hv="sort"><option value="new"${HV.sort === "new" ? " selected" : ""}>${t("hist.sort.new")}</option><option value="old"${HV.sort === "old" ? " selected" : ""}>${t("hist.sort.old")}</option></select>
+      <label class="search"><svg viewBox="0 0 24 24" width="16" height="16" fill="#888"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><input data-hv="q" value="${esc(HV.q)}" placeholder="${t("hist.search")}"></label>
+    </div>
+    <div class="hlist">${list.length ? list.slice(0, HV.shown).map(historyRow).join("") : `<div class="empty">${t("hist.empty")}</div>`}
+      ${moreBoxHTML(list)}</div>`;
+  window.scrollTo(0, stWin);
+  if (pg) pg.scrollTop = stPg;
+  requestAnimationFrame(() => {
+    window.scrollTo(0, stWin);
+    if (pg) pg.scrollTop = stPg;
+  });
+}
+
+// ================================================================== insights
+// ---- opening report: score, accuracy and book depth per opening family (chess.com names are very specific, so group them)
+const openingFamily = (n) => {
+  if (!n) return null;
+  n = n.split(":")[0].replace(/\.\.\..*$/, "").trim();
+  const m = n.match(/^(.*?\b(?:Opening|Game|Defense|Defence|Gambit|Attack|System|Indian)(?:\s+(?:Accepted|Declined|Refused))?)\b/);
+  return (m ? m[1] : n.split(/\s+/).slice(0, 3).join(" ")).trim();
+};
+function openingsCard(gs) {
+  const by = {};
+  gs.forEach((g) => {
+    const f = openingFamily(g.meta && g.meta.opening); if (!f) return;
+    const o = by[f] || (by[f] = { n: 0, W: 0, D: 0, L: 0, acc: [], book: [] }), r = resultFor(g);
+    o.n++; o[r]++; if (g.myAcc != null) o.acc.push(g.myAcc);
+    o.book.push(Math.ceil(((g.meta && g.meta.bookPlies) || 0) / 2));
+  });
+  const rows = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  if (!rows.length) return "";
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  return `<div class="card2 opn"><h3>${t("ins.openings")}</h3>
+    <div class="opr head"><span></span><span>${t("ins.op_games")}</span><span>${t("ins.op_score")}</span><span>${t("ins.op_acc")}</span><span>${t("ins.op_book")}</span></div>` +
+    rows.map(([name, o]) => { const acc = mean(o.acc), bk = mean(o.book);
+      return `<div class="opr"><b title="${esc(name)}">${esc(name)}</b><span>${o.n}</span>
+        <span class="wdl" title="${o.W}–${o.D}–${o.L}"><i class="w" style="width:${(100 * o.W) / o.n}%"></i><i class="d" style="width:${(100 * o.D) / o.n}%"></i><i class="l" style="width:${(100 * o.L) / o.n}%"></i></span>
+        <span>${acc != null ? acc.toFixed(1) + "%" : "–"}</span><span>${bk != null ? bk.toFixed(1) : "–"}</span></div>`; }).join("") + `</div>`;
+}
+
+function renderInsights() {
+  const gs = Object.values(LIB.reviews), n = puzzles.length || 1, th = {}; puzzles.forEach((z) => { th[z.pz.theme] = (th[z.pz.theme] || 0) + 1; });
+  const tt = (k) => th[k] || 0;
+  if (!gs.length) { $("page").innerHTML = `<h1>${t("nav.insights")}</h1><div class="empty">${t("ins.empty")}</div>`; return; }
+  const W = gs.filter((g) => resultFor(g) === "W").length, L = gs.filter((g) => resultFor(g) === "L").length, D = gs.length - W - L;
+  const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+  const accAll = avg(gs.map((g) => g.myAcc).filter((x) => x != null)), accWh = avg(gs.filter((g) => g.myWhite).map((g) => g.myAcc).filter((x) => x != null)), accBl = avg(gs.filter((g) => !g.myWhite).map((g) => g.myAcc).filter((x) => x != null));
+  const brill = gs.reduce((c, g) => c + g.plies.filter((p) => p.mine && p.cls === "brilliant").length, 0), great = gs.reduce((c, g) => c + g.plies.filter((p) => p.mine && p.cls === "great").length, 0);
+  const timeLoss = gs.filter((g) => resultFor(g) === "L" && /time/i.test(g.termination)), timeLossWin = timeLoss.filter((g) => (g.myWhite ? g.finalEv : -g.finalEv) >= 300);
+  const gave = tt("hung_piece") + tt("ignored_threat") + tt("fell_for_tactic") + tt("lost_pawn") + tt("allowed_mate"), missed = tt("missed_material") + tt("missed_tactic") + tt("missed_mate");
+  const L1 = [];
+  [[gave, t("ins.gave", { p: Math.round((100 * gave) / n) }) + `<span class='habit'>${t("ins.gave_habit")}</span>`],
+   [missed, t("ins.missed", { n: missed }) + `<span class='habit'>${t("ins.missed_habit")}</span>`]].filter(([c]) => c / n >= 0.15).sort((a, b) => b[0] - a[0]).forEach(([, x]) => L1.push(x));
+  if (timeLoss.length) L1.push(t("ins.time", { a: timeLoss.length, n: L }) + (timeLossWin.length ? " " + t("ins.time_winning") : "") + `<span class='habit'>${t("ins.time_habit")}</span>`);
+  if (accWh != null && accBl != null && Math.abs(accWh - accBl) >= 5) L1.push(t("ins.color", { c: t(accWh < accBl ? "color.white" : "color.black"), a: Math.min(accWh, accBl).toFixed(1), b: Math.max(accWh, accBl).toFixed(1) }) + `<span class='habit'>${t("ins.color_habit")}</span>`);
+  const ph = { open: 0, mid: 0, end: 0 }; puzzles.forEach((z) => ph[z.phase]++);
+  const tmax = Math.max(1, ...Object.values(th)), pmax = Math.max(1, ...Object.values(ph));
+  $("page").innerHTML = `<h1>${t("nav.insights")}</h1><p class="muted">${t("ins.based", { g: gs.length, m: puzzles.length })}</p>
+    <div class="card2" style="padding:16px;margin:14px 0"><ol class="lessons">${L1.slice(0, 4).map((x) => "<li>" + x + "</li>").join("") || `<li>${t("ins.none")}</li>`}</ol></div>
+    <div class="cards" style="margin-bottom:16px">${[[W + "–" + L + (D ? "–" + D : ""), t("ins.record")], [accAll != null ? accAll.toFixed(1) + "%" : "–", t("ins.avg_acc")], [(accWh != null ? accWh.toFixed(0) : "–") + " / " + (accBl != null ? accBl.toFixed(0) : "–"), t("ins.wb")], [brill + " !!", clsLabel("brilliant")], [great + " !", clsLabel("great")]]
+      .map(([v, l]) => `<div class="card"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="split"><div class="card2" style="padding:16px"><h3 style="margin-bottom:10px">${t("ins.types")}</h3><div class="bars">${Object.keys(THEMES).filter((k) => th[k]).sort((a, b) => th[b] - th[a])
+      .map((k) => `<button class="bar" data-act="theme" data-theme="${k}"><span>${esc(t("theme." + k))}</span><div class="tr"><div class="fi" style="width:${(100 * th[k]) / tmax}%;background:${THEMES[k].color}"></div></div><b>${th[k]}</b></button>`).join("")}</div></div>
+    <div class="card2" style="padding:16px"><h3 style="margin-bottom:10px">${t("ins.when")}</h3><div class="bars">${PHASES.map((k) => `<button class="bar" data-act="phase" data-phase="${k}"><span>${t("phase." + k)}</span><div class="tr"><div class="fi" style="width:${(100 * ph[k]) / pmax}%;background:#ec8c3a"></div></div><b>${ph[k]}</b></button>`).join("")}</div></div></div>${openingsCard(gs)}${insightsExtra(gs)}`;
+}
+
+// ================================================================== settings
+let setTab = store.get("setTab", "board");
+let setQ = "";
+let cachedPieceSets = null;
+let cachedScenes = null;
+let setAddAccOpen = false;
+
+const CLASSIC_THEMES = ["green", "brown", "walnut", "blue", "icy", "purple", "coral", "sand", "tournament", "night", "gray", "rose"];
+const TEXTURED_THEMES = ["wood", "dark_wood", "walnut_grain", "burled_wood", "marble", "stone", "metal", "glass", "neon", "newspaper", "parchment", "sky", "bubblegum"];
+const SET_CATS = ["board", "gameplay", "analysis", "puzzles", "sound", "interface", "account", "data"];
+
+function pieceSrcFor(setId, ch) {
+  if (setId === "classic") return (PIECES && PIECES[ch]) || "";
+  const color = ch === ch.toUpperCase() ? "w" : "b";
+  return `/pieces/${setId}/${color}${ch.toUpperCase()}.svg`;
+}
+
+function catIcon(cat) {
+  if (cat === "board") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1" fill="currentColor"/><rect x="3" y="13" width="8" height="8" rx="1" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>`;
+  if (cat === "gameplay") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="3"/><path d="M7 21h10a2 2 0 0 0-2-4H9a2 2 0 0 0-2 4z"/><path d="M10 14h4"/></svg>`;
+  if (cat === "analysis") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 2 5-6"/></svg>`;
+  if (cat === "puzzles") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>`;
+  if (cat === "sound") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>`;
+  if (cat === "interface") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21"/></svg>`;
+  if (cat === "account") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+  if (cat === "data") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`;
+  return "";
+}
+
+function settingsPreviewBoardHTML() {
+  const [l, d, texKey] = THEMES_BOARD[Settings.theme] || THEMES_BOARD.green;
+  const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "none";
+  const startPos = P0(Chess.START);
+  let sqs = "";
+  for (let r = 0; r < 8; r++) {
+    for (let f = 0; f < 8; f++) {
+      const i = r * 8 + f, c = startPos.b[i];
+      const isDark = (f + r) % 2 === 1, col = isDark ? d : l;
+      const rk = Settings.coords && f === 0 ? `<span class="set-prev-co set-rk" style="color:${isDark ? l : d}">${8 - r}</span>` : "";
+      const fl = Settings.coords && r === 7 ? `<span class="set-prev-co set-fl" style="color:${isDark ? l : d}">${"abcdefgh"[f]}</span>` : "";
+      const pc = c ? `<div class="set-prev-pc" style="background-image:url(${pieceSrc(c)})"></div>` : "";
+      sqs += `<div class="set-prev-sq" style="background-color:${col};background-image:${tex};background-size:cover;background-blend-mode:overlay">${rk}${fl}${pc}</div>`;
+    }
+  }
+  return `<div class="set-board-preview"><div class="set-board-grid">${sqs}</div></div>`;
+}
+
+function themeCardHTML(k) {
+  const [l, d, texKey] = THEMES_BOARD[k] || THEMES_BOARD.green;
+  const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "";
+  const mini = Array.from({ length: 16 }, (_, i) => {
+    const isDark = (i + (i >> 2)) % 2;
+    const col = isDark ? d : l;
+    const texCss = tex ? `background-image:${tex};background-size:cover;background-blend-mode:overlay;` : "";
+    return `<i style="background-color:${col};${texCss}"></i>`;
+  }).join("");
+  return `<button class="thcard${Settings.theme === k ? " on" : ""}" data-set-theme="${k}"><span class="mini">${mini}</span><span class="thname">${t("theme_b." + k)}</span></button>`;
+}
+
+function settingsPieceSetsHTML() {
+  const sets = ["classic"].concat((cachedPieceSets || []).filter((s) => s !== "classic"));
+  let h = sets.map((s) => {
+    const name = s === "classic" ? t("set.pieces_classic") : s.charAt(0).toUpperCase() + s.slice(1);
+    const wN = pieceSrcFor(s, "N"), bK = pieceSrcFor(s, "k");
+    return `<button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}">
+      <div class="set-pc-prev"><span class="set-pc-img" style="background-image:url(${wN})"></span><span class="set-pc-img" style="background-image:url(${bK})"></span></div>
+      <div class="set-pc-name">${esc(name)}</div>
+    </button>`;
+  }).join("");
+  if (sets.length <= 1) {
+    h += `<div class="set-pieces-hint muted small">${t("set.pieces_hint")}</div>`;
+  }
+  return h;
+}
+
+function settingsSwatchesHTML() {
+  let h = Object.entries(BACKGROUNDS).map(([k, css]) =>
+    `<button class="bgsw${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" title="${t("bg." + k)}" style="background:${css || "var(--bg)"}"></button>`
+  ).join("");
+  if (Settings.bgVer) {
+    h += `<button class="bgsw${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" title="${t("bg.custom")}" style="background:url(/api/background?v=${Settings.bgVer}) center/cover no-repeat"></button>`;
+  }
+  h += `<label class="bgsw bgsw-upload" title="${t("bg.upload")}" aria-label="${t("bg.upload")}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="#bdbbb7" stroke-width="2.5" fill="none" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><input type="file" accept="image/*" id="bgFile" hidden></label>`;
+  return h;
+}
+
+function settingsScenesHTML() {
+  if (cachedScenes === null) {
+    cachedScenes = [];
+    if (API.on) {
+      api("/api/backgrounds").then((res) => {
+        cachedScenes = (res && res.scenes) || [];
+        if (App.route === "settings") renderSettingsRight();
+      }).catch(() => {});
+    }
+  }
+  if (!cachedScenes || !cachedScenes.length) return "";
+  return cachedScenes.map((stem) => {
+    const key = "scene:" + stem;
+    const isSelected = (Settings.bg || "none") === key;
+    const name = t("bg.scene." + stem);
+    return `<button class="scene-card${isSelected ? " on" : ""}" data-set-bg="${key}" title="${esc(name)}">
+      <span class="scene-thumb" style="background-image:url(/backgrounds/${stem}-t.jpg)"></span>
+      <span class="scene-name">${esc(name)}</span>
+    </button>`;
+  }).join("");
+}
+
+const togRow = (k, label, desc) => `
+<label class="set-row set-row-toggle">
+  <div class="sw2"><input type="checkbox" data-set="${k}"${Settings[k] ? " checked" : ""}><span></span></div>
+  <div class="set-row-text"><div class="set-row-k">${label}</div>${desc ? `<div class="set-row-d">${desc}</div>` : ""}</div>
+</label>`;
+
+const ctlRow = (label, desc, ctl) => `
+<div class="set-row set-row-2col">
+  <div class="set-row-text"><div class="set-row-k">${label}</div>${desc ? `<div class="set-row-d">${desc}</div>` : ""}</div>
+  <div class="set-row-ctl">${ctl}</div>
+</div>`;
+
+function dataRowHTML(kind, label, desc) {
+  return `
+<div class="set-row set-row-2col">
+  <div class="set-row-text"><div class="set-row-k">${label}</div><div class="set-row-d">${desc}</div></div>
+  <div class="set-row-ctl" style="display:flex;justify-content:flex-end">
+    <button class="set-btn-danger" data-set-reset="${kind}">${t("set.reset")}</button>
+  </div>
+</div>`;
+}
+
+function getSearchableItems() {
+  return [
+    { cat: "board", id: "coords", label: t("set.coords"), desc: t("set.coords_d"), html: () => togRow("coords", t("set.coords"), t("set.coords_d")) },
+    { cat: "board", id: "anim", label: t("set.anim"), desc: t("set.anim_d"), html: () => ctlRow(t("set.anim"), t("set.anim_d"), `<div class="seg">${["off", "fast", "normal", "slow"].map((a) => `<button class="btn sm${Settings.anim === a ? " on" : ""}" data-set-anim="${a}">${t("anim." + a)}</button>`).join("")}</div>`) },
+    { cat: "board", id: "legal_moves", label: t("set.legal_moves"), desc: t("set.legal_moves_d"), html: () => togRow("legalMoves", t("set.legal_moves"), t("set.legal_moves_d")) },
+    { cat: "board", id: "pieces", label: t("set.pieces"), desc: t("set.pieces_hint"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.pieces")}</div><div class="set-piece-grid">${settingsPieceSetsHTML()}</div></div>` },
+    { cat: "board", id: "board_theme", label: t("set.board_theme"), desc: t("set.theme_classic") + " " + t("set.theme_textured"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.board_theme")}</div><div class="set-theme-subheading">${t("set.theme_classic")}</div><div class="thgrid">${CLASSIC_THEMES.map(themeCardHTML).join("")}</div><div class="set-theme-subheading" style="margin-top:16px">${t("set.theme_textured")}</div><div class="thgrid">${TEXTURED_THEMES.map(themeCardHTML).join("")}</div></div>` },
+
+    { cat: "gameplay", id: "premoves", label: t("set.premoves"), desc: t("set.premoves_d"), html: () => togRow("premoves", t("set.premoves"), t("set.premoves_d")) },
+    { cat: "gameplay", id: "auto_queen", label: t("set.auto_queen"), desc: t("set.auto_queen_d"), html: () => togRow("autoQueen", t("set.auto_queen"), t("set.auto_queen_d")) },
+    { cat: "gameplay", id: "confirm_resign", label: t("set.confirm_resign"), desc: t("set.confirm_resign_d"), html: () => togRow("confirmResign", t("set.confirm_resign"), t("set.confirm_resign_d")) },
+
+    { cat: "analysis", id: "live_feedback", label: t("set.live_feedback"), desc: t("set.live_feedback_d"), html: () => togRow("liveFeedback", t("set.live_feedback"), t("set.live_feedback_d")) },
+    { cat: "analysis", id: "play_eval", label: t("set.play_eval"), desc: t("set.play_eval_d"), html: () => togRow("playEval", t("set.play_eval"), t("set.play_eval_d")) },
+    { cat: "analysis", id: "arrows", label: t("set.arrows"), desc: t("set.arrows_d"), html: () => togRow("arrows", t("set.arrows"), t("set.arrows_d")) },
+    { cat: "analysis", id: "engine", label: t("set.engine"), desc: t("set.engine_d"), html: () => togRow("engine", t("set.engine"), t("set.engine_d")) },
+    { cat: "analysis", id: "guess_mine", label: t("set.guess_mine"), desc: t("set.guess_mine_d"), html: () => togRow("guessMine", t("set.guess_mine"), t("set.guess_mine_d")) },
+    { cat: "analysis", id: "move_times", label: t("set.move_times"), desc: t("set.move_times_d"), html: () => togRow("moveTimes", t("set.move_times"), t("set.move_times_d")) },
+    { cat: "analysis", id: "depth", label: t("set.depth"), desc: t("set.depth_d"), html: () => ctlRow(t("set.depth"), t("set.depth_d"), `<div class="seg">${[[14, "fast"], [16, "std"], [18, "deep"]].map(([d, k]) => `<button class="btn sm${((LIB.config && LIB.config.depth) || 16) === d ? " on" : ""}" data-depth="${d}">${t("set.depth_" + k)}</button>`).join("")}</div>`) },
+    { cat: "analysis", id: "explorer", label: t("set.explorer"), desc: t("set.explorer_d"), html: () => `<label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="explorerOn"${LIB.config && LIB.config.explorer === false ? "" : " checked"}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.explorer")}</div><div class="set-row-d">${t("set.explorer_d")}</div></div></label>` },
+    { cat: "analysis", id: "rebook", label: t("set.rebook"), desc: t("set.rebook_d"), html: () => ctlRow(t("set.rebook"), t("set.rebook_d"), `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn sm" data-act="rebook" id="rebookBtn">${t("set.rebook_btn")}</button><span class="small muted" id="rebookSt"></span></div>`) },
+    { cat: "analysis", id: "token", label: t("set.token"), desc: t("set.token_d"), html: () => ctlRow(t("set.token"), t("set.token_d") + (LIB.config && LIB.config.hasLichessToken ? " " + t("set.token_saved") : ""), `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lichessTok" type="password" autocomplete="off" spellcheck="false" placeholder="lip_…" style="max-width:220px"><button class="btn sm" data-act="save-token">${t("set.token_save")}</button></div>`) },
+
+    { cat: "puzzles", id: "puzzles_placeholder", label: t("set.cat_puzzles"), desc: t("set.puzzles_placeholder"), html: () => `<p class="muted set-puzzles-placeholder">${t("set.puzzles_placeholder")}</p>` },
+
+    { cat: "sound", id: "sound_master", label: t("set.sound_master"), desc: t("set.sound_master_d"), html: () => `<label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="sndOn"${Sound.on ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.sound_master")}</div><div class="set-row-d">${t("set.sound_master_d")}</div></div></label>` },
+    { cat: "sound", id: "sound_volume", label: t("set.sound_volume"), desc: "", html: () => ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`) },
+
+    { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
+    { cat: "interface", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div><div class="swatches">${settingsSwatchesHTML()}</div><div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div><div class="scene-grid">${settingsScenesHTML()}</div></div>` },
+    { cat: "interface", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
+    ...(Settings.bg === "custom" ? [{ cat: "interface", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
+
+    { cat: "account", id: "account", label: t("set.accounts"), desc: "chess.com/" + ((LIB.config && LIB.config.username) || ""), html: () => settingsAccountsHTML() },
+
+    { cat: "data", id: "reset_settings", label: t("set.data_reset_settings"), desc: t("set.data_reset_settings_d"), html: () => dataRowHTML("settings", t("set.data_reset_settings"), t("set.data_reset_settings_d")) },
+    { cat: "data", id: "clear_fav", label: t("set.data_clear_fav"), desc: t("set.data_clear_fav_d"), html: () => dataRowHTML("fav", t("set.data_clear_fav"), t("set.data_clear_fav_d")) },
+    { cat: "data", id: "reset_puzzles", label: t("set.data_reset_puzzles"), desc: t("set.data_reset_puzzles_d"), html: () => dataRowHTML("puzzles", t("set.data_reset_puzzles"), t("set.data_reset_puzzles_d")) },
+  ];
+}
+
+function renderSettingsRight(resetScroll = false) {
+  const el = $("setContent");
+  if (!el) return;
+  const keepScroll = resetScroll ? 0 : el.scrollTop;
+  if (setQ) {
+    const q = setQ.toLowerCase();
+    const items = getSearchableItems().filter((item) => (item.label + " " + item.desc).toLowerCase().includes(q));
+    if (!items.length) {
+      el.innerHTML = `<h2 class="set-sec-title">${t("nav.settings")}</h2><div class="empty muted">${t("set.no_results")}</div>`;
+      el.scrollTop = keepScroll;
+      return;
+    }
+    const grouped = {};
+    items.forEach((item) => {
+      (grouped[item.cat] || (grouped[item.cat] = [])).push(item);
+    });
+    let h = `<h2 class="set-sec-title">${t("nav.settings")}</h2><div class="set-sec-desc">${t("set.search_ph")}</div>`;
+    for (const [cat, catItems] of Object.entries(grouped)) {
+      h += `<div class="set-search-group"><h3 class="set-search-heading">${t("set.cat_" + cat)}</h3><div class="set-group">${catItems.map((it) => it.html()).join("")}</div></div>`;
+    }
+    el.innerHTML = h;
+    el.scrollTop = keepScroll;
+    return;
+  }
+
+  let body = "";
+  if (setTab === "board") {
+    body = `<div class="set-preview-wrap"><div class="set-subheading">${t("set.live_preview")}</div>${settingsPreviewBoardHTML()}</div>
+      <div class="set-group"><div class="set-subheading">${t("set.pieces")}</div><div class="set-piece-grid">${settingsPieceSetsHTML()}</div></div>
+      <div class="set-group"><div class="set-subheading">${t("set.board_theme")}</div>
+        <div class="set-theme-subheading">${t("set.theme_classic")}</div>
+        <div class="thgrid">${CLASSIC_THEMES.map(themeCardHTML).join("")}</div>
+        <div class="set-theme-subheading" style="margin-top:16px">${t("set.theme_textured")}</div>
+        <div class="thgrid">${TEXTURED_THEMES.map(themeCardHTML).join("")}</div>
+      </div>
+      <div class="set-group">
+        ${togRow("coords", t("set.coords"), t("set.coords_d"))}
+        ${ctlRow(t("set.anim"), t("set.anim_d"), `<div class="seg">${["off", "fast", "normal", "slow"].map((a) => `<button class="btn sm${Settings.anim === a ? " on" : ""}" data-set-anim="${a}">${t("anim." + a)}</button>`).join("")}</div>`)}
+        ${togRow("legalMoves", t("set.legal_moves"), t("set.legal_moves_d"))}
+      </div>`;
+  } else if (setTab === "gameplay") {
+    body = `<div class="set-group">
+      ${togRow("premoves", t("set.premoves"), t("set.premoves_d"))}
+      ${togRow("autoQueen", t("set.auto_queen"), t("set.auto_queen_d"))}
+      ${togRow("confirmResign", t("set.confirm_resign"), t("set.confirm_resign_d"))}
+    </div>`;
+  } else if (setTab === "analysis") {
+    body = `<div class="set-group">
+      ${togRow("liveFeedback", t("set.live_feedback"), t("set.live_feedback_d"))}
+      ${togRow("playEval", t("set.play_eval"), t("set.play_eval_d"))}
+      ${togRow("arrows", t("set.arrows"), t("set.arrows_d"))}
+      ${togRow("engine", t("set.engine"), t("set.engine_d"))}
+      ${togRow("guessMine", t("set.guess_mine"), t("set.guess_mine_d"))}
+      ${togRow("moveTimes", t("set.move_times"), t("set.move_times_d"))}
+    </div>
+    <div class="set-group">${getSearchableItems().filter((i) => ["depth", "explorer", "rebook", "token"].includes(i.id)).map((i) => i.html()).join("")}</div>`;
+  } else if (setTab === "puzzles") {
+    body = `<p class="muted set-puzzles-placeholder">${t("set.puzzles_placeholder")}</p>`;
+  } else if (setTab === "sound") {
+    body = `<div class="set-group">
+      <label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="sndOn"${Sound.on ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.sound_master")}</div><div class="set-row-d">${t("set.sound_master_d")}</div></div></label>
+      ${ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`)}
+    </div>`;
+  } else if (setTab === "interface") {
+    body = `<div class="set-group">
+      ${ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`)}
+    </div>
+    <div class="set-group">
+      <div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div>
+      <div class="swatches">${settingsSwatchesHTML()}</div>
+      <div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div>
+      <div class="scene-grid">${settingsScenesHTML()}</div>
+      <div style="margin-top:14px">${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}</div>
+      ${Settings.bg === "custom" ? `<div style="margin-top:14px">${ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`)}</div>` : ""}
+    </div>`;
+  } else if (setTab === "account") {
+    body = settingsAccountsHTML();
+  } else if (setTab === "data") {
+    body = `<div class="set-group">
+      ${dataRowHTML("settings", t("set.data_reset_settings"), t("set.data_reset_settings_d"))}
+      ${dataRowHTML("fav", t("set.data_clear_fav"), t("set.data_clear_fav_d"))}
+      ${dataRowHTML("puzzles", t("set.data_reset_puzzles"), t("set.data_reset_puzzles_d"))}
+    </div>
+    <div class="set-group">
+      <div class="set-row set-row-2col">
+        <div class="set-row-text"><div class="set-row-k">${t("set.storage")}</div><div class="set-row-d" id="storageInfo">${t("set.storage_loading")}</div></div>
+        <div class="set-row-ctl" style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="clean-cache" id="cleanCacheBtn">${t("set.storage_clean")}</button></div>
+      </div>
+    </div>`;
+  }
+
+  el.innerHTML = `<h2 class="set-sec-title">${t("set.cat_" + setTab)}</h2><div class="set-sec-desc">${t("set.cat_" + setTab + "_d")}</div>${body}`;
+  el.scrollTop = keepScroll;
+  if (setTab === "data") loadStorage();
+}
+
+function handleResetClick(btn) {
+  const kind = btn.dataset.setReset;
+  if (!btn.classList.contains("confirming")) {
+    btn.classList.add("confirming");
+    btn.textContent = t("set.confirm");
+    setTimeout(() => {
+      if (btn && btn.classList.contains("confirming")) {
+        btn.classList.remove("confirming");
+        btn.textContent = t("set.reset");
+      }
+    }, 3000);
+    return;
+  }
+  btn.classList.remove("confirming");
+  btn.textContent = t("set.reset");
+  if (kind === "settings") {
+    try { localStorage.removeItem("cgt.settings"); } catch (e) {}
+    Object.assign(Settings, {
+      lang: I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en",
+      theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
+      liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true,
+      bg: "none", bgDim: 0.35, bgBlur: 0
+    });
+    store.set("settings", Settings);
+    applySettings(); applyI18n(); renderSettings(); toast(t("set.reset_settings_done"));
+  } else if (kind === "fav") {
+    store.set("fav", []);
+    try { localStorage.removeItem("cgt.fav"); } catch (e) {}
+    toast(t("set.clear_fav_done"));
+  } else if (kind === "puzzles") {
+    solved = {};
+    store.set("solved", solved);
+    try { localStorage.removeItem("cgt.solved"); } catch (e) {}
+    rebuildPuzzles();
+    toast(t("set.reset_puzzles_done"));
+  }
+}
+
+// ================================================================== multiple accounts
+function settingsAccountsHTML() {
+  const cfg = LIB.config || {};
+  let accounts = cfg.accounts;
+  if (!accounts || !accounts.length) {
+    if (cfg.username) {
+      accounts = [{ username: cfg.username, avatar: (cfg.profile && cfg.profile.avatar) || null }];
+    } else {
+      accounts = [];
+    }
+  }
+  const curUser = (cfg.username || "").toLowerCase();
+  let listHtml = "";
+  if (!accounts.length) {
+    listHtml = `<div class="empty muted" style="padding:16px 0">${t("set.account_none")}</div>`;
+  } else {
+    listHtml = `<div class="set-acc-list">` + accounts.map((acc) => {
+      const u = acc.username || "";
+      const isActive = u.toLowerCase() === curUser;
+      const av = acc.avatar ? `<span class="avatar" style="background-image:url(${esc(acc.avatar)})"></span>` : `<span class="avatar">${esc((u || "?")[0].toUpperCase())}</span>`;
+      return `<div class="set-acc-card" data-acc="${esc(u)}">
+        <div class="set-user-info">
+          ${av}
+          <div class="set-user-meta">
+            <div class="set-user-name">${esc(u || "–")}</div>
+            <div class="set-user-link muted">chess.com/${esc(u || "")}</div>
+          </div>
+        </div>
+        <div class="set-acc-actions">
+          ${isActive ? `<span class="set-acc-pill">${t("set.account_active")}</span>` : `<button class="btn sm" data-act="switch-acc" data-user="${esc(u)}">${t("set.account_switch")}</button>`}
+          <div class="set-acc-del-wrap" data-del-wrap="${esc(u)}">
+            <button class="set-acc-del-btn" data-act="remove-acc" data-user="${esc(u)}" title="${t("set.account_remove")}" aria-label="${t("set.account_remove")}">×</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("") + `</div>`;
+  }
+
+  let addHtml = "";
+  if (setAddAccOpen) {
+    addHtml = `<div class="set-acc-form">
+      <div class="set-acc-form-row">
+        <span class="set-acc-pre">chess.com/</span>
+        <input type="text" id="addAccUser" placeholder="${t("set.account_add_ph")}" autocomplete="off" spellcheck="false" class="set-acc-input">
+        <button class="btn green sm" id="addAccSubmit" data-act="submit-add-acc">${t("set.account_add")}</button>
+        <button class="btn sm" data-act="cancel-add-acc">${t("set.account_cancel")}</button>
+      </div>
+      <div class="set-acc-err" id="addAccErr"></div>
+    </div>`;
+  } else {
+    addHtml = `<div class="set-acc-add-wrap">
+      <button class="btn sm green" data-act="show-add-acc">+ ${t("set.account_add")}</button>
+    </div>`;
+  }
+
+  return listHtml + addHtml;
+}
+
+async function switchAccount(username) {
+  try {
+    const cfg = await api("/api/config", { username: username.trim() });
+    LIB.config = cfg;
+    store.set("username", cfg.username);
+    LIB.history = null;
+    LIB.reviews = {};
+    LIB.allLoaded = false;
+    HV.exhausted = false;
+    HV.shown = PAGE;
+    if (typeof rebuildPuzzles === "function") rebuildPuzzles();
+    updateUserChip();
+    go("history");
+    route();
+  } catch (err) {
+    toast(esc(err.message));
+    throw err;
+  }
+}
+
+async function removeAccount(username) {
+  try {
+    const wasActive = ((LIB.config && LIB.config.username) || "").toLowerCase() === username.toLowerCase();
+    const cfg = await api("/api/config", { removeAccount: username });
+    LIB.config = cfg;
+    if (cfg.username) {
+      store.set("username", cfg.username);
+    } else {
+      try { localStorage.removeItem("cgt.username"); } catch (e) {}
+    }
+    if (wasActive) {
+      LIB.history = null;
+      LIB.reviews = {};
+      LIB.allLoaded = false;
+      HV.exhausted = false;
+      HV.shown = PAGE;
+      if (typeof rebuildPuzzles === "function") rebuildPuzzles();
+    }
+    updateUserChip();
+    if (!cfg.username) {
+      renderWelcome();
+      return;
+    }
+    if (App.route === "settings") {
+      renderSettingsRight();
+    } else {
+      go("history");
+      route();
+    }
+  } catch (err) {
+    toast(esc(err.message));
+  }
+}
+
+async function submitAddAccount() {
+  const inp = $("addAccUser");
+  const btn = $("addAccSubmit");
+  const errEl = $("addAccErr");
+  if (!inp || !btn) return;
+  const u = inp.value.trim();
+  if (!u) {
+    if (errEl) errEl.textContent = t("set.account_add_ph") || "username";
+    return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> ${t("set.account_adding")}`;
+  if (errEl) errEl.textContent = "";
+  try {
+    await switchAccount(u);
+    setAddAccOpen = false;
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = t("set.account_add");
+    if (errEl) errEl.textContent = err.message;
+    setAddAccOpen = true;
+  }
+}
+
+function openAddAccountInSettings() {
+  closeAccountPopup();
+  setTab = "account";
+  store.set("setTab", setTab);
+  setQ = "";
+  setAddAccOpen = true;
+  go("settings");
+  route();
+  setTimeout(() => {
+    const inp = $("addAccUser");
+    if (inp) inp.focus();
+  }, 60);
+}
+
+function updateUserChip() {
+  const chip = $("meChip");
+  if (!chip) return;
+  const u = (LIB.config && LIB.config.username) || "", prof = (LIB.config && LIB.config.profile) || {};
+  chip.innerHTML = u ? `${prof.avatar ? `<span class="avatar" style="background-image:url(${esc(prof.avatar)})"></span>` : `<span class="avatar">${esc(u[0].toUpperCase())}</span>`}<span class="nm">${esc(u)}</span>` : "";
+  chip.setAttribute("role", "button");
+  chip.setAttribute("tabindex", "0");
+  chip.setAttribute("aria-haspopup", "menu");
+  chip.setAttribute("aria-label", u || "Account");
+  const pop = $("accountPopup");
+  chip.setAttribute("aria-expanded", pop && !pop.hidden ? "true" : "false");
+  initMeChip();
+}
+
+function getAccountPopupEl() {
+  let el = $("accountPopup");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "accountPopup";
+    el.className = "acc-popup";
+    el.setAttribute("role", "menu");
+    el.setAttribute("aria-label", "Accounts");
+    el.hidden = true;
+    const side = $("side");
+    const chip = $("meChip");
+    if (side && chip) side.insertBefore(el, chip);
+    else document.body.appendChild(el);
+  }
+  if (!el._hasEvents) {
+    el._hasEvents = true;
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest(".acc-pop-item");
+      if (!b) return;
+      if (b.dataset.act === "pop-switch-acc") {
+        const u = b.dataset.user;
+        closeAccountPopup();
+        if (u && u.toLowerCase() !== ((LIB.config && LIB.config.username) || "").toLowerCase()) {
+          switchAccount(u);
+        }
+      } else if (b.dataset.act === "pop-add-acc") {
+        openAddAccountInSettings();
+      }
+    });
+    el.addEventListener("keydown", (e) => {
+      const items = Array.from(el.querySelectorAll(".acc-pop-item"));
+      const idx = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = items[(idx + 1) % items.length];
+        if (next) next.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = items[(idx - 1 + items.length) % items.length];
+        if (prev) prev.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        if (items[0]) items[0].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        if (items[items.length - 1]) items[items.length - 1].focus();
+      } else if (e.key === "Escape" || e.key === "Esc") {
+        e.preventDefault();
+        closeAccountPopup(true);
+      }
+    });
+  }
+  return el;
+}
+
+function positionAccountPopup() {
+  const chip = $("meChip");
+  const pop = $("accountPopup");
+  if (!chip || !pop) return;
+  const r = chip.getBoundingClientRect();
+  pop.style.left = Math.max(8, r.left) + "px";
+  pop.style.bottom = (window.innerHeight - r.top + 6) + "px";
+}
+
+function renderAccountPopup() {
+  const el = getAccountPopupEl();
+  if (!el) return;
+  const cfg = LIB.config || {};
+  let accounts = cfg.accounts;
+  if (!accounts || !accounts.length) {
+    if (cfg.username) {
+      accounts = [{ username: cfg.username, avatar: (cfg.profile && cfg.profile.avatar) || null }];
+    } else {
+      accounts = [];
+    }
+  }
+  const curUser = (cfg.username || "").toLowerCase();
+  let itemsHtml = "";
+  accounts.forEach((acc) => {
+    const u = acc.username || "";
+    const isActive = u.toLowerCase() === curUser;
+    const av = acc.avatar
+      ? `<span class="avatar sm" style="background-image:url(${esc(acc.avatar)})"></span>`
+      : `<span class="avatar sm">${esc((u || "?")[0].toUpperCase())}</span>`;
+    const check = isActive
+      ? `<span class="acc-pop-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></span>`
+      : `<span class="acc-pop-check blank" aria-hidden="true"></span>`;
+    itemsHtml += `<button class="acc-pop-item${isActive ? " active" : ""}" data-act="pop-switch-acc" data-user="${esc(u)}" role="menuitem" tabindex="-1">
+      ${av}
+      <span class="acc-pop-name">${esc(u)}</span>
+      ${check}
+    </button>`;
+  });
+  const addIcon = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
+  const addHtml = `<button class="acc-pop-item acc-pop-add" data-act="pop-add-acc" role="menuitem" tabindex="-1">
+    <span class="avatar sm acc-pop-add-icon">${addIcon}</span>
+    <span class="acc-pop-name">${t("set.account_add")}…</span>
+  </button>`;
+  el.innerHTML = `<div class="acc-pop-list">${itemsHtml}</div><div class="acc-pop-sep"></div>${addHtml}`;
+}
+
+function openAccountPopup() {
+  const el = getAccountPopupEl();
+  if (!el) return;
+  renderAccountPopup();
+  el.hidden = false;
+  positionAccountPopup();
+  requestAnimationFrame(() => {
+    el.classList.add("open");
+    const chip = $("meChip");
+    if (chip) chip.setAttribute("aria-expanded", "true");
+    const active = el.querySelector(".acc-pop-item.active") || el.querySelector(".acc-pop-item");
+    if (active) active.focus();
+  });
+}
+
+function closeAccountPopup(returnFocus = false) {
+  const el = $("accountPopup");
+  if (!el || el.hidden) return;
+  el.classList.remove("open");
+  el.hidden = true;
+  const chip = $("meChip");
+  if (chip) {
+    chip.setAttribute("aria-expanded", "false");
+    if (returnFocus) chip.focus();
+  }
+}
+
+function toggleAccountPopup() {
+  const el = $("accountPopup");
+  if (el && !el.hidden && el.classList.contains("open")) {
+    closeAccountPopup();
+  } else {
+    openAccountPopup();
+  }
+}
+
+function initMeChip() {
+  const chip = $("meChip");
+  if (!chip || chip._accInit) return;
+  chip._accInit = true;
+  chip.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleAccountPopup();
+  });
+  chip.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleAccountPopup();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      openAccountPopup();
+    }
+  });
+}
+
+// A saved piece set that is no longer on disk would show broken images: fall back to the built-in set.
+async function validatePieceSet() {
+  if (!API.on || !Settings.pieces || Settings.pieces === "classic") return;
+  try {
+    const r = await api("/api/pieces");
+    if (!((r && r.sets) || []).includes(Settings.pieces)) { Settings.pieces = "classic"; applySettings(); Board.refresh(); }
+  } catch (e) {}
+}
+
+// A saved scene that is no longer on disk would show broken background: fall back to none.
+async function validateScene() {
+  if (!API.on || !Settings.bg || !Settings.bg.startsWith("scene:")) return;
+  try {
+    const r = await api("/api/backgrounds");
+    const scenes = (r && r.scenes) || [];
+    cachedScenes = scenes;
+    if (!scenes.includes(Settings.bg.slice(6))) { Settings.bg = "none"; applySettings(); }
+  } catch (e) {}
+}
+
+function renderSettings() {
+  if (cachedPieceSets === null) {
+    cachedPieceSets = [];
+    if (API.on) {
+      api("/api/pieces").then((res) => {
+        cachedPieceSets = (res && res.sets) || [];
+        if (App.route === "settings") renderSettingsRight();
+      }).catch(() => {});
+    }
+  }
+  if (cachedScenes === null) {
+    cachedScenes = [];
+    if (API.on) {
+      api("/api/backgrounds").then((res) => {
+        cachedScenes = (res && res.scenes) || [];
+        if (App.route === "settings") renderSettingsRight();
+      }).catch(() => {});
+    }
+  }
+
+  const tabsHtml = SET_CATS.map((c) =>
+    `<button class="set-cat-btn${setTab === c && !setQ ? " active" : ""}" data-set-tab="${c}"><span class="set-cat-ic">${catIcon(c)}</span><span class="set-cat-name">${t("set.cat_" + c)}</span></button>`
+  ).join("");
+
+  $("page").innerHTML = `
+    <h1 class="set-page-title"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>${t("nav.settings")}</h1>
+    <div class="set-card">
+      <div class="set-sidebar">
+        <div class="set-search-wrap">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="setSearch" placeholder="${t("set.search_ph")}" value="${esc(setQ)}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="set-tabs">${tabsHtml}</div>
+      </div>
+      <div class="set-content" id="setContent"></div>
+    </div>`;
+
+  renderSettingsRight();
+}
+
+async function uploadBackground(file) {
+  const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(file); });
+  const scale = Math.min(1, 2560 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  await api("/api/background", { data: c.toDataURL("image/jpeg", 0.86) });
+  Settings.bg = "custom"; Settings.bgVer = Date.now(); applySettings(); renderSettingsRight(); toast(t("bg.saved"));
+}
+
+// ================================================================== board-view panel
+function renderPanel(full = true) {
+  let head = "", h, split = false;
+  if (App.route === "play") { head = headerHTML(t("nav.play")); h = playPanel(); }
+  else if (App.route === "practice" || App.route === "puzzles") { head = headerHTML(t("nav.puzzles")); h = solvePanel(); }
+  else if (App.route === "daily") { head = headerHTML(t("daily.title"), "puzzles"); h = solvePanel(); }
+  else if (App.route === "rush") { head = headerHTML(t("rush.title"), "puzzles"); h = typeof rushPanel === "function" ? rushPanel() : ""; }
+  else if (App.route === "battle") { head = headerHTML(t("battle.title"), "puzzles"); h = typeof battlePanel === "function" ? battlePanel() : ""; }
+  else if (App.mode === "solve") { head = headerHTML(t("review.title"), "game-back"); h = solvePanel(); }
+  else if (App.mode === "explore") { head = headerHTML(t("explore.title"), "game-back"); h = explorePanel(); }
+  else if (App.mode === "guess") { head = headerHTML(t("guess.btn"), "game-back"); h = guessPanel(); }
+  else if (R.g) { head = headerHTML(R.g.unreviewed ? t("game.title") : t("review.title")); h = reviewPanel(); split = !R.g.unreviewed ? R.k > 0 : true; }
+  $("phead").innerHTML = head;
+  const body = $("pbody"), prevMw = $("mwrap"), keepMw = prevMw ? prevMw.scrollTop : 0, keepBody = body.scrollTop;
+  const prevCardEl = body.querySelector(".rcard") || body.querySelector(".bubble"), prevBubble = prevCardEl && prevCardEl.innerHTML;
+  body.classList.toggle("split", split); body.innerHTML = h;
+  if (!split) body.scrollTop = keepBody;
+  const mw = $("mwrap"), cur = mw && mw.querySelector(".mv.cur");
+  if (mw) { mw.scrollTop = keepMw; if (cur) { const top = cur.getBoundingClientRect().top - mw.getBoundingClientRect().top + mw.scrollTop;
+    if (top < mw.scrollTop + 4 || top > mw.scrollTop + mw.clientHeight - 30) mw.scrollTop = Math.max(0, top - mw.clientHeight / 2); } else if (App.route === "play") mw.scrollTop = mw.scrollHeight; }
+  const cb = body.querySelector(".cbody"), cardEl = body.querySelector(".rcard") || body.querySelector(".bubble");
+  if (full && cb && cardEl && cardEl.innerHTML !== prevBubble) typeIn(cb);
+  if (App.mode === "review" && R.g && !R.g.unreviewed && R.k === 0) countUp();
+  // pinned main action, like the big green button on review pages
+  let cta = "";
+  if (App.route === "game" && App.mode === "review" && R.g) {
+    if (R.g.unreviewed) cta = R.job ? "" : `<button class="btn green wide" data-act="do-review">★ ${t("hist.review")}</button>`;
+    else if (R.k === 0) cta = `<button class="btn green wide" data-act="start">${t("review.start")}</button>`;
+  } else if (App.mode === "explore") cta = `<button class="btn green wide" data-act="explore-exit">${t("explore.back")}</button>`;
+  else if (App.mode === "guess") cta = G.phase === "graded" && !G.busy ? `<button class="btn green wide" data-act="guess-continue">${t("review.next")} →</button>` : G.phase === "end" ? `<button class="btn green wide" data-act="guess-stop">${t("guess.back")}</button>` : "";
+  else if (App.mode === "solve" && P.done && !P.view) cta = P.source === "retry" ? `<button class="btn green wide" data-act="back">${t("prac.continue")}</button>` : P.source === "daily" ? `<button class="btn green wide" data-act="back-to" data-to="puzzles">${t("back")}</button>` : `<button class="btn green wide" data-act="next-puzzle">${t("review.next")} <span class="kbd">N</span></button>`;
+  else if (App.route === "play" && API.on) {
+    if (PL.state === "setup") cta = `<button class="btn green wide" data-act="play">${t("play.play")}</button>`;
+    else if (PL.state === "over") cta = PL.reviewGameId ? `<button class="btn green wide" data-act="open-played">${t("play.open_review")}</button>` : `<button class="btn green wide" data-act="review-played" ${PL.submitted ? "disabled" : ""}>${PL.submitted ? t("job.title") + "…" : "★ " + t("review.title")}</button>`;
+  }
+  $("pcta").innerHTML = cta;
+  let nav = { prev: false, next: false, play: false };
+  if (App.mode === "review" && R.g) nav = { prev: R.k > 0, next: R.k < R.g.plies.length, play: true };
+  else if (App.mode === "explore") nav = { prev: true, next: X.i < X.line.length };
+  else if (App.mode === "solve" && P.view) nav = { prev: P.view.k > 0, next: P.view.k < P.view.frames.length - 1 };
+  // the five step/play buttons belong to the move-by-move review: hidden on the summary until "Start Review" is pressed
+  const summaryOnly = App.route === "game" && App.mode === "review" && R.g && !R.g.unreviewed && R.k === 0 && !R.g._started;
+  document.querySelector(".pfoot .nav").hidden = !!summaryOnly;
+  $("nFirst").disabled = $("nPrev").disabled = !nav.prev; $("nNext").disabled = $("nLast").disabled = !nav.next; $("nPlay").disabled = !nav.play;
+}
+function rerender() {
+  if (App.route === "play") return showPlay(null);
+  if (App.route === "rush" && typeof rerenderRush === "function") return rerenderRush();
+  if (App.route === "battle" && typeof rerenderBattle === "function") return rerenderBattle();
+  if (App.mode === "review") return showReview(null); if (App.mode === "explore") return showExplore(null); if (App.mode === "guess") return showGuess(null);
+  if (App.mode === "solve") return showSolve(null);
+}
+
+// ================================================================== events
+$("side").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-route]"); if (!b) return;
+  if (b.id === "navPuzzles") { typeof togglePuzzlesFlyout === "function" && togglePuzzlesFlyout(); return; }
+  if (typeof closePuzzlesFlyout === "function") closePuzzlesFlyout(true);
+  Sound.unlock(); go(b.dataset.route); route();
+});
+window.addEventListener("popstate", route);
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("#accountPopup") && !e.target.closest("#meChip")) {
+    closeAccountPopup();
+  }
+  if (!e.target.closest(".main")) return;
+  Sound.unlock();
+  const rv = e.target.closest("[data-review]");
+  if (rv) { e.stopPropagation(); await openGame(rv.dataset.review); startReview(); return; }
+  const row = e.target.closest("[data-game]"); if (row) { openGame(row.dataset.game); return; }
+  const ht = e.target.closest("[data-htab]"); if (ht) { HV.tab = ht.dataset.htab; HV.shown = PAGE; renderHistory(); return; }
+  const tb = e.target.closest("[data-set-tab]");
+  if (tb) {
+    setTab = tb.dataset.setTab;
+    store.set("setTab", setTab);
+    setQ = "";
+    const si = $("setSearch");
+    if (si) si.value = "";
+    document.querySelectorAll(".set-cat-btn").forEach((b) => b.classList.toggle("active", b.dataset.setTab === setTab));
+    renderSettingsRight(true);
+    return;
+  }
+  const sp = e.target.closest("[data-set-pieces]");
+  if (sp) {
+    Settings.pieces = sp.dataset.setPieces;
+    preloadPieceSet(Settings.pieces);
+    applySettings();
+    Board.refresh();
+    renderSettingsRight();
+    return;
+  }
+  const rst = e.target.closest("[data-set-reset]");
+  if (rst) {
+    handleResetClick(rst);
+    return;
+  }
+  const lg = e.target.closest("#page [data-lang]"); if (lg) { Settings.lang = lg.dataset.lang; applySettings(); applyI18n(); renderSettings(); return; }
+  const st = e.target.closest("[data-set-theme]"); if (st) { Settings.theme = st.dataset.setTheme; applySettings(); Board.refresh(); renderSettingsRight(); return; }
+  const dp = e.target.closest("[data-depth]");
+  if (dp) { api("/api/config", { depth: +dp.dataset.depth }).then((c) => { LIB.config = c; renderSettingsRight(); toast(t("set.depth_saved", { d: c.depth })); }).catch((er) => toast(esc(er.message))); return; }
+  const sa = e.target.closest("[data-set-anim]"); if (sa) { Settings.anim = sa.dataset.setAnim; applySettings(); renderSettingsRight(); return; }
+  const sb = e.target.closest("[data-set-bg]"); if (sb) { if (sb.dataset.setBg === "custom" && !Settings.bgVer) { const bf = $("bgFile"); if (bf) bf.click(); return; } Settings.bg = sb.dataset.setBg; applySettings(); renderSettingsRight(); return; }
+  const sn = e.target.closest("[data-snd]"); if (sn) { Sound.play(sn.dataset.snd); return; }
+  const mv = e.target.closest(".mv[data-k]"); if (mv) { jumpReview(+mv.dataset.k); return; }
+  const ln = e.target.closest("[data-line]"); if (ln && P.view) { stepLine(+ln.dataset.line - P.view.k); return; }
+  const xi = e.target.closest("[data-xi]"); if (xi) { X.i = +xi.dataset.xi; showExplore(null, "move"); return; }
+  const el = e.target.closest("[data-play]"); if (el) { const pos = P0(currentFen()), m = pos.find(el.dataset.play); if (m) onExploreMove(el.dataset.play, m, false); return; }
+  const gr = e.target.closest("[data-act=graph]"); if (gr && R.g) { const r = gr.getBoundingClientRect(); X.on = false; jumpReview(Math.round(((e.clientX - r.left) / r.width) * R.g.plies.length)); return; }
+  const pc = e.target.closest("[data-pl-color]"); if (pc) { PL.color = pc.dataset.plColor; store.set("playColor", PL.color); renderPanel(); return; }
+  const pt = e.target.closest("[data-pl-tc]"); if (pt) { PL.tc = pt.dataset.plTc; store.set("playTc", PL.tc); renderPanel(); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  if (a === "back-to") { if (b.dataset.to === "game-back") { App.mode = "review"; showReview(null); } else { go(b.dataset.to); route(); } }
+  else if (a === "srs-review-due") { if (typeof startDueSession === "function") startDueSession(); }
+  else if (a === "settings") { go("settings"); route(); }
+  else if (a === "do-review") startReview();
+  else if (a === "start" || a === "next") { if (R.g) R.g._started = true; stepReview(1); }
+  else if (a === "explain") {
+    const p = R.g && R.k > 0 ? R.g.plies[R.k - 1] : null;
+    const cur = R.explain !== null ? R.explain : (p ? BAD.has(p.cls) : false);
+    R.explain = !cur;
+    renderPanel(false);
+  }
+  else if (a === "best") {
+    R.showBest = !R.showBest;
+    showReview(null);
+  }
+  else if (a === "fav") {
+    if (R.g && R.g.id) {
+      const favs = store.get("fav", {});
+      if (favs[R.g.id]) delete favs[R.g.id];
+      else favs[R.g.id] = true;
+      store.set("fav", favs);
+      $("phead").innerHTML = headerHTML(R.g.unreviewed ? t("game.title") : t("review.title"));
+    }
+  }
+  else if (a === "retry") { await loadAllReviews().catch(() => {}); startPuzzle(puzzleById[pzId(R.g, R.k - 1)], "retry"); }
+  else if (a === "back") { App.mode = "review"; showReview(null); }
+  else if (a === "hint") { if (P.z && !P.done) { P.hint = true; showSolve(null); } }
+  else if (a === "solution") solution();
+  else if (a === "next-puzzle") nextPuzzle();
+  else if (a === "line-best") startLine("best");
+  else if (a === "line-ref") startLine("ref");
+  else if (a === "line-close") { P.view = null; showSolve(null); }
+  else if (a === "key-prev") keyMoment(-1);
+  else if (a === "key-next") keyMoment(1);
+  else if (a === "guess") startGuess();
+  else if (a === "guess-continue") continueGuess();
+  else if (a === "guess-skip") { G.phase = "auto"; continueGuess(); }
+  else if (a === "guess-stop") { App.mode = "review"; showReview(null); }
+  else if (a === "explore-exit") exitExplore();
+  else if (a === "practice-game") { await loadAllReviews().catch(() => {}); P.filter = { theme: "all", phase: "all", game: R.g.id, unsolved: false }; P.source = "practice"; go("practice"); App.route = "practice"; markNav("practice"); buildQueue(); startPuzzle(P.queue[0] || null, "practice"); }
+  else if (a === "theme" || a === "phase") { P.filter = { theme: a === "theme" ? b.dataset.theme : "all", phase: a === "phase" ? b.dataset.phase : "all", game: "all", unsolved: false }; P.source = "practice"; P.z = null; go("practice"); App.route = "practice"; markNav("practice"); showView("vBoard"); buildQueue(); startPuzzle(P.queue[0] || null, "practice"); }
+  else if (a === "hist-refresh") { b.disabled = true; try { await loadHistory(true); toast(t("hist.updated")); } catch (err) { toast(esc(err.message)); } renderHistory(); }
+  else if (a === "hist-retry") renderHistory();
+  else if (a === "hist-more") onHistMore();
+  else if (a === "rebook") startRebook();
+  else if (a === "clean-cache") cleanCache();
+  else if (a === "save-token") { const v = ($("lichessTok") || {}).value || ""; api("/api/config", { lichessToken: v.trim() }).then((c) => { LIB.config = c; toast(t("set.token_ok")); renderSettingsRight(); }).catch((er) => toast(esc(er.message))); }
+  else if (a === "play" || a === "rematch") startGame();
+  else if (a === "newgame") { PL.state = "setup"; PL.pos = null; PL.moves = []; showPlay(null); }
+  else if (a === "resign") {
+    if (PL.state !== "playing") return;
+    if (Settings.confirmResign === false) {
+      endGame(PL.myWhite ? "0-1" : "1-0", "resignation");
+      return;
+    }
+    if (b.dataset.confirming === "1") {
+      b.dataset.confirming = "0";
+      endGame(PL.myWhite ? "0-1" : "1-0", "resignation");
+      return;
+    }
+    b.dataset.confirming = "1";
+    const origHtml = b.innerHTML;
+    b.innerHTML = `⚠️ ${t("play.resign_confirm")}`;
+    b.classList.add("confirming");
+    setTimeout(() => {
+      if (b && b.dataset.confirming === "1") {
+        b.dataset.confirming = "0";
+        b.innerHTML = origHtml;
+        b.classList.remove("confirming");
+      }
+    }, 3000);
+  }
+  else if (a === "takeback") takeback();
+  else if (a === "review-played") submitReview();
+  else if (a === "open-played") openGame(PL.reviewGameId);
+  else if (a === "change-user") { LIB.config = Object.assign({}, LIB.config, { username: null }); LIB.history = null; HV.exhausted = false; renderWelcome(); }
+  else if (a === "switch-acc") { await switchAccount(b.dataset.user); }
+  else if (a === "remove-acc") {
+    const wrap = b.closest(".set-acc-del-wrap");
+    const u = b.dataset.user;
+    if (wrap) {
+      const orig = wrap.innerHTML;
+      const yesText = Settings.lang === "uz" ? "Ha" : Settings.lang === "ru" ? "Да" : "Yes";
+      const noText = Settings.lang === "uz" ? "Yo‘q" : Settings.lang === "ru" ? "Нет" : "No";
+      wrap.innerHTML = `<span class="set-acc-confirm">${t("set.account_remove_q")} <button class="btn xs danger" data-act="confirm-remove-acc" data-user="${esc(u)}">${yesText}</button><button class="btn xs" data-act="cancel-remove-acc">${noText}</button></span>`;
+      setTimeout(() => {
+        if (wrap && wrap.querySelector("[data-act=confirm-remove-acc]")) wrap.innerHTML = orig;
+      }, 4000);
+    }
+  }
+  else if (a === "confirm-remove-acc") { removeAccount(b.dataset.user); }
+  else if (a === "cancel-remove-acc") { if (App.route === "settings") renderSettingsRight(); }
+  else if (a === "show-add-acc") { setAddAccOpen = true; renderSettingsRight(); setTimeout(() => { const i = $("addAccUser"); if (i) i.focus(); }, 40); }
+  else if (a === "cancel-add-acc") { setAddAccOpen = false; renderSettingsRight(); }
+  else if (a === "submit-add-acc") { submitAddAccount(); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "setSearch") {
+    setQ = e.target.value.trim();
+    document.querySelectorAll(".set-cat-btn").forEach((b) => b.classList.toggle("active", !setQ && b.dataset.setTab === setTab));
+    renderSettingsRight();
+    return;
+  }
+  const hv = e.target.dataset && e.target.dataset.hv;
+  if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; const pos = e.target.selectionStart; renderHistory().then(() => { const i = document.querySelector('[data-hv="q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (e.target.dataset && e.target.dataset.pl === "level") { PL.level = +e.target.value; store.set("playLevel", PL.level); const lv = API.levels[PL.level - 1]; const host = e.target.closest(".lvl"); if (host && lv) host.querySelector(".lv span:last-child").innerHTML = `<b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span>`; return; }
+  const rg = e.target.dataset && e.target.dataset.range; if (rg) { Settings[rg] = +e.target.value; applySettings(); return; }
+  if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
+});
+document.addEventListener("change", (e) => {
+  const d = e.target.dataset || {};
+  if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; renderHistory(); return; }
+  if (d.f) { P.filter[d.f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; buildQueue(); startPuzzle(P.queue[0] || null, "practice"); return; }
+  if (d.set) {
+    Settings[d.set] = e.target.checked;
+    applySettings();
+    if (App.route === "settings") renderSettingsRight();
+    else if (App.route === "play" || $("vBoard").classList.contains("on")) rerender();
+    return;
+  }
+  if (e.target.id === "explorerOn") { api("/api/config", { explorer: e.target.checked }).then((c) => { LIB.config = c; }).catch((er) => toast(esc(er.message))); return; }
+  if (e.target.id === "sndOn") { Sound.on = e.target.checked; drawSoundIcon(); if (Sound.on) Sound.play("move"); return; }
+  if (e.target.id === "bgFile" && e.target.files[0]) uploadBackground(e.target.files[0]).catch((err) => toast(esc(err.message)));
+});
+const navStep = (d) => { Sound.unlock(); if (App.mode === "review") { stopAuto(); stepReview(d); } else if (App.mode === "explore") stepExplore(d); else if (App.mode === "solve" && P.view) stepLine(d); };
+$("nPrev").onclick = () => navStep(-1);
+$("nNext").onclick = () => navStep(1);
+$("nPlay").onclick = () => { Sound.unlock(); toggleAuto(); };
+$("nFirst").onclick = () => { if (App.mode === "review") jumpReview(0); else if (App.mode === "explore") { X.i = 0; showExplore(null, "move"); } else if (P.view) stepLine(-P.view.k); };
+$("nLast").onclick = () => { if (App.mode === "review" && R.g) jumpReview(R.g.plies.length); else if (App.mode === "explore") { X.i = X.line.length; showExplore(null, "move"); } else if (P.view) stepLine(P.view.frames.length - 1 - P.view.k); };
+$("bFlip").onclick = () => { if (App.route === "play") { PL.flipView = !PL.flipView; showPlay(null); return; } if (R.g) { R.flip = !flipFor(R.g); rerender(); } };
+$("bSound").onclick = () => { Sound.on = !Sound.on; drawSoundIcon(); if (Sound.on) { Sound.unlock(); Sound.play("move"); } };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" || e.key === "Esc") {
+    const pop = $("accountPopup");
+    if (pop && !pop.hidden) {
+      closeAccountPopup(true);
+      e.preventDefault();
+      return;
+    }
+  }
+  if (e.target && e.target.id === "addAccUser" && e.key === "Enter") {
+    e.preventDefault();
+    submitAddAccount();
+    return;
+  }
+  if (e.target.closest && e.target.closest("select, input, textarea")) return;
+  if (!$("vBoard").classList.contains("on")) return;
+  const k = e.key.toLowerCase();
+  if (e.key === "ArrowLeft") { navStep(-1); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { navStep(1); e.preventDefault(); }
+  else if (e.key === "Home") { $("nFirst").click(); e.preventDefault(); }
+  else if (e.key === "End") { $("nLast").click(); e.preventDefault(); }
+  else if (k === "f") $("bFlip").click();
+  else if (k === " " && App.mode === "review") { toggleAuto(); e.preventDefault(); }
+  else if (k === "escape") { if (App.mode === "explore") exitExplore(); else if (App.mode === "guess" || (App.mode === "solve" && P.source === "retry")) { App.mode = "review"; showReview(null); } }
+  else if (App.mode === "solve") {
+    if (k === "h" && !P.done) { P.hint = true; showSolve(null); }
+    else if (k === "s") solution();
+    else if ((k === "n" || k === "enter") && P.done && P.source === "practice") nextPuzzle();
+  } else if (App.mode === "guess" && k === "enter" && G.phase === "graded" && !G.busy) continueGuess();
+});
+let rsz = null; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => Board.refresh(), 60); });
+
+// ================================================================== boot
+(async function boot() {
+  applySettings(); applyI18n(); drawSoundIcon(); Sound.init();
+  $("logoMark").style.backgroundImage = `url(${PIECES.N})`;
+  await apiInit();
+  validatePieceSet();
+  validateScene();
+  try { LIB.config = API.on ? await api("/api/config") : {}; } catch (e) { LIB.config = {}; }
+  const u = LIB.config && LIB.config.username;
+  updateUserChip();
+  if (!location.hash) go(u ? "history" : "welcome", true);
+  route();
+})();
+
+// ---- recompute book moves with the (cached) Lichess masters explorer, polling the server job
+async function startRebook() {
+  const btn = $("rebookBtn"); if (btn) btn.disabled = true;
+  try { await api("/api/rebook", {}); } catch (e) { toast(esc(e.message)); if (btn) btn.disabled = false; return; }
+  const tick = async () => {
+    let st; try { st = await api("/api/rebook-status"); } catch (e) { return; }
+    const el = $("rebookSt");
+    if (st.running) { if (el) el.textContent = t("set.rebook_run", { done: st.done, total: st.total }); setTimeout(tick, 1000); return; }
+    if (el) el.textContent = st.explorer && st.explorer.blocked ? t("set.rebook_blocked") : t("set.rebook_done", { n: st.changed });
+    const b = $("rebookBtn"); if (b) b.disabled = false;
+    LIB.reviews = {}; LIB.allLoaded = false; LIB.history = null;      // book depth changed: reload on next view
+  };
+  setTimeout(tick, 600);
+}
+
+// ---- how much room the app uses on this computer, and the button that empties the re-downloadable part
+const mb = (b) => (b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB");
+function showStorage(s) {
+  const el = $("storageInfo"); if (!el) return;
+  el.innerHTML = t("set.storage_info", { total: mb(s.total), reviews: mb(s.reviews), n: s.reviewCount, games: mb(s.games), cache: mb(s.cache) });
+}
+async function loadStorage() { try { showStorage(await api("/api/storage")); } catch (e) { const el = $("storageInfo"); if (el) el.textContent = e.message; } }
+async function cleanCache() {
+  const b = $("cleanCacheBtn"); if (b) b.disabled = true;
+  try { const j = await api("/api/clean-cache", { all: true }); showStorage(j.storage); toast(t("set.storage_freed", { size: mb(j.freed) })); } catch (e) { toast(esc(e.message)); }
+  if (b) b.disabled = false;
+}
