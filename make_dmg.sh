@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 VERSION="${1:-$(python3 -c "import version; print(version.__version__)")}"
 [ -d dist/Multichess.app ] || { echo "run python build_app.py first"; exit 1; }
-STAGE="build_app/dmg"
+STAGE="build_app/dmg-stage"
 mkdir -p "$STAGE"
 find "$STAGE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 cp -R dist/Multichess.app "$STAGE/"
