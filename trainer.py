@@ -46,7 +46,9 @@ def user_dir():
 
 APPDIR = user_dir() if FROZEN else HERE                      # writable
 PLAYED = os.path.join(APPDIR, "played.json")
-PIECES_DIR = os.path.join(APPDIR, "pieces")
+PIECES_DIR = os.path.join(APPDIR, "pieces")                 # sets the user adds (and, when run from source, the downloaded ones)
+BUNDLED_PIECES_DIR = os.path.join(HERE, "pieces")           # sets shipped inside the packaged app
+PIECE_ROOTS = [PIECES_DIR] if os.path.realpath(PIECES_DIR) == os.path.realpath(BUNDLED_PIECES_DIR) else [PIECES_DIR, BUNDLED_PIECES_DIR]
 BACKGROUNDS_DIR = os.path.join(HERE, "backgrounds")
 
 
@@ -148,7 +150,12 @@ class Engine:
     """A single Stockfish process (never more: they are heavy). It runs at a lower priority so the computer stays responsive."""
 
     def __init__(self, path, threads, hash_mb):
-        raw = chess.engine.SimpleEngine.popen_uci(path)
+        extra = {}
+        if sys.platform == "win32":
+            # stockfish.exe is a console program: without this flag Windows opens a cmd window behind the app.
+            # 0x08000000 = CREATE_NO_WINDOW, 0x00004000 = BELOW_NORMAL_PRIORITY_CLASS (the Windows "nice 10")
+            extra["creationflags"] = 0x08000000 | 0x00004000
+        raw = chess.engine.SimpleEngine.popen_uci(path, **extra)
         raw.configure({"Threads": threads, "Hash": hash_mb})
         try:
             os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 10)
@@ -526,15 +533,16 @@ class Handler(BaseHTTPRequestHandler):
             job = JOBS.get(jid)
             self.send_json(job if job else {"error": "unknown job"}, 200 if job else 404)
         elif path == "/api/pieces":
-            sets = []
-            if os.path.isdir(PIECES_DIR):
-                for entry in sorted(os.listdir(PIECES_DIR)):
-                    entry_path = os.path.join(PIECES_DIR, entry)
+            sets = set()
+            for root in PIECE_ROOTS:
+                if not os.path.isdir(root):
+                    continue
+                for entry in os.listdir(root):
+                    entry_path = os.path.join(root, entry)
                     if os.path.isdir(entry_path) and re.fullmatch(r"[a-z0-9-]+", entry):
                         try:
-                            files = set(os.listdir(entry_path))
-                            if REQUIRED_PIECES.issubset(files):
-                                sets.append(entry)
+                            if REQUIRED_PIECES.issubset(set(os.listdir(entry_path))):
+                                sets.add(entry)
                         except OSError:
                             pass
             self.send_json({"sets": sorted(sets)})
@@ -544,10 +552,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "not found"}, 404)
                 return
             set_name, file_name = m.group(1), m.group(2)
-            file_path = os.path.join(PIECES_DIR, set_name, file_name)
-            real_pieces_dir = os.path.realpath(PIECES_DIR)
-            real_file_path = os.path.realpath(file_path)
-            if not (real_file_path.startswith(real_pieces_dir + os.sep) and os.path.isfile(real_file_path)):
+            real_file_path = None
+            for root in PIECE_ROOTS:                      # the user's own copy wins over the bundled one
+                candidate = os.path.realpath(os.path.join(root, set_name, file_name))
+                if candidate.startswith(os.path.realpath(root) + os.sep) and os.path.isfile(candidate):
+                    real_file_path = candidate
+                    break
+            if real_file_path is None:
                 self.send_json({"error": "not found"}, 404)
                 return
             with open(real_file_path, "rb") as f:

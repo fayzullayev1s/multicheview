@@ -23,6 +23,8 @@ def main():
     args = ap.parse_args()
     if not os.path.isfile(args.engine):
         sys.exit("Stockfish not found: " + args.engine)
+    if not os.path.isfile(os.path.join(HERE, "pieces", "merida", "wK.svg")):
+        sys.exit("pieces/ is missing: run ./fetch_assets.sh (or use a source archive that includes pieces/)")
 
     subprocess.check_call([sys.executable, os.path.join(HERE, "build.py")])        # fresh review.html
     sep = ";" if sys.platform.startswith("win") else ":"
@@ -40,6 +42,7 @@ def main():
            "--add-data", f"{os.path.join(HERE, 'backgrounds')}{sep}backgrounds",
            "--add-data", f"{os.path.join(HERE, 'openings')}{sep}openings",
            "--add-data", f"{os.path.join(HERE, 'i18n')}{sep}i18n",
+           "--add-data", f"{os.path.join(HERE, 'pieces')}{sep}pieces",
            "--add-data", f"{eng_dir}{sep}engine",
            "--collect-submodules", "webview",
            "--hidden-import", "chess.engine", "--hidden-import", "chess.pgn", "--hidden-import", "chess.svg"]

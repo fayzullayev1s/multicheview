@@ -11,7 +11,14 @@ Expand-Archive "$env:USERPROFILE\multichess-src.zip" $root -Force
 Set-Location $root
 
 Write-Host "== python env"
-python -m venv venv
+# The installer must be x64 even on a Windows-on-ARM machine, so build with an x64 Python (it runs emulated there).
+$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+if (-not (Test-Path $py)) {
+  winget install --id Python.Python.3.12 --architecture x64 --scope user -e --silent --accept-package-agreements --accept-source-agreements
+}
+if (-not (Test-Path $py)) { $py = (Get-Command python).Source }
+& $py -c "import platform; print('python machine:', platform.machine())"
+& $py -m venv venv
 & .\venv\Scripts\python -m pip install --quiet --upgrade pip
 & .\venv\Scripts\python -m pip install --quiet -r requirements-build.txt
 
