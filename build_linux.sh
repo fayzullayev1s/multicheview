@@ -9,6 +9,10 @@ case "$(uname -m)" in
   *) echo "unsupported CPU: $(uname -m)"; exit 1 ;;
 esac
 
+# some VM networks have a broken IPv6 route: prefer IPv4 and give pip more patience
+grep -q 'precedence ::ffff:0:0/96' /etc/gai.conf 2>/dev/null || echo 'precedence ::ffff:0:0/96  100' | sudo tee -a /etc/gai.conf >/dev/null
+export PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
+
 echo "== system packages"
 sudo apt-get update -qq
 sudo apt-get install -y -qq python3-venv python3-pip curl binutils file zip
