@@ -25,7 +25,7 @@ const Board = (() => {
     });
     if (o.captured && o.anim && ANIM_MS[Settings.anim]) {
       const [x, y] = cell(o.captured.sq);
-      ph += `<div class="pc fade" style="background-image:url(${pieceSrc(o.captured.piece)});transform:translate(${x * 100}%,${y * 100}%)"></div>`;
+      ph += `<div class="pc fade" style="background-image:url(${pieceSrc(o.captured.piece)});--t:translate(${x * 100}%,${y * 100}%);transform:var(--t)"></div>`;
     }
     pcL.innerHTML = ph;
     if (o.anim && ANIM_MS[Settings.anim]) o.anim.forEach(({ from, to }) => {
@@ -141,7 +141,7 @@ const Board = (() => {
     if (!drag.moved && drag.pe) { drag.ghost = drag.pe.cloneNode(); drag.ghost.classList.add("ghost"); pcL.appendChild(drag.ghost); }
     drag.moved = true;
     const r = el.getBoundingClientRect(), size = r.width / 8;
-    if (drag.pe) { drag.pe.classList.add("drag"); drag.pe.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px)`; }
+    if (drag.pe) { drag.pe.classList.add("drag"); drag.pe.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px) scale(1.1)`; }
     const s = sqAt(e.clientX, e.clientY);
     sqL.querySelectorAll(".hover").forEach((n) => n.classList.remove("hover"));
     if (s) { const n = sqL.querySelector(`[data-sq="${s}"]`); if (n) n.classList.add("hover"); }

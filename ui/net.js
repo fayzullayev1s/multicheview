@@ -80,7 +80,9 @@ function gamePlates(g, k, flip, toMoveWhite, noClock) {   // noClock: speed mode
 let toastTimer = null;
 function toast(html, actions, sticky) {
   clearTimeout(toastTimer);
-  $("toastHost").innerHTML = `<div class="toast"><div style="flex:1">${html}</div>${(actions || []).map(([l], i) => `<button class="btn sm green" data-toast="${i}" style="font-size:13px;padding:7px 10px">${esc(l)}</button>`).join("")}<button class="btn sm" data-toast="x" aria-label="${t("close")}">✕</button></div>`;
+  const live = $("toastHost").querySelector(".toast[data-live='1']");
+  if (live && sticky && !actions) { live.firstElementChild.innerHTML = html; return; }
+  $("toastHost").innerHTML = `<div class="toast" data-live="${sticky && !actions ? 1 : 0}"><div style="flex:1">${html}</div>${(actions || []).map(([l], i) => `<button class="btn sm green" data-toast="${i}" style="font-size:13px;padding:7px 10px">${esc(l)}</button>`).join("")}<button class="btn sm" data-toast="x" aria-label="${t("close")}">✕</button></div>`;
   $("toastHost").onclick = (e) => { const b = e.target.closest("[data-toast]"); if (!b) return; if (b.dataset.toast === "x") hideToast(); else actions[+b.dataset.toast][1](); };
   if (!sticky && !actions) toastTimer = setTimeout(hideToast, 4500);
 }

@@ -1010,6 +1010,7 @@ function renderPanel(full = true) {
     if (top < mw.scrollTop + 4 || top > mw.scrollTop + mw.clientHeight - 30) mw.scrollTop = Math.max(0, top - mw.clientHeight / 2); } else if (App.route === "play") mw.scrollTop = mw.scrollHeight; }
   const cb = body.querySelector(".cbody"), cardEl = body.querySelector(".rcard") || body.querySelector(".bubble");
   if (full && cb && cardEl && cardEl.innerHTML !== prevBubble) typeIn(cb);
+  else if (cardEl && prevBubble != null && cardEl.innerHTML === prevBubble) cardEl.style.animation = "none";      // same text: no flashing while a review/job ticks
   if (App.mode === "review" && R.g && !R.g.unreviewed && R.k === 0) countUp();
   // pinned main action, like the big green button on review pages
   let cta = "";
