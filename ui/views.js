@@ -1384,7 +1384,9 @@ async function checkUpdate(manual) {
   if (j.available) {
     if (info) info.innerHTML = t("upd.found", { v: j.latest });
     if (btn) { btn.textContent = t("upd.install"); btn.dataset.act = "install-update"; }
-    const notes = j.notes ? "<div class='muted' style='font-size:12.5px;margin-top:4px;white-space:pre-line'>" + esc(j.notes) + "</div>" : "";
+    // the release notes can be long: the box shows only the first three points, each cut to one short line
+    const pts = String(j.notes || "").split("\n").map((s) => s.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean).slice(0, 3);
+    const notes = pts.length ? "<ul class='upd-notes'>" + pts.map((s) => "<li>" + esc(s.length > 90 ? s.slice(0, 87).trim() + "…" : s) + "</li>").join("") + "</ul>" : "";
     toast("<b>" + t("upd.found", { v: j.latest }) + "</b>" + notes, j.canInstall ? [[t("upd.install"), installUpdate]] : null, !j.canInstall);
   } else if (manual) {
     if (info) info.textContent = j.error ? t("upd.failed") : t("upd.latest", { v: j.current });

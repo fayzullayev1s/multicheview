@@ -29,7 +29,11 @@ def notes(version):
     m = re.search(r"^## Multichess " + re.escape(version) + r"\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
         sys.exit(f"RELEASE_NOTES.md has no '## Multichess {version}' section")
-    return m.group(1).strip()
+    body = m.group(1).strip()
+    points = [ln for ln in body.splitlines() if ln.strip().startswith("-")]
+    if not 1 <= len(points) <= 3:
+        sys.exit(f"The notes for {version} must have 1 to 3 points (they appear in the update box); they have {len(points)}.")
+    return body
 
 
 def feed(path, version, body):

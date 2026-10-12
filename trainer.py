@@ -6,6 +6,7 @@ usage: ~/stockfish/venv/bin/python trainer.py [--port 8770] [--no-browser]
 Only listens on 127.0.0.1. Games you play here are saved to played.json.
 """
 import argparse
+import asyncio
 import datetime
 import io
 import json
@@ -208,8 +209,8 @@ class _Shared:
                         self._busy = time.time()
                         try:
                             return getattr(self._e, name)(*a, **k)
-                        except chess.engine.EngineTerminatedError:
-                            pass             # the process died or was killed: restart it below and try again
+                        except (chess.engine.EngineTerminatedError, TimeoutError, asyncio.TimeoutError):
+                            pass             # the process died, was killed or stopped answering: restart it below and try again
                         finally:
                             self._busy = 0.0
                 finally:
@@ -235,15 +236,18 @@ class Engine:
     def __init__(self, path, threads, hash_mb):
         extra = {}
         if sys.platform == "win32":
-            # stockfish.exe is a console program: without this flag Windows opens a cmd window behind the app.
-            # 0x08000000 = CREATE_NO_WINDOW, 0x00004000 = BELOW_NORMAL_PRIORITY_CLASS (the Windows "nice 10")
-            extra["creationflags"] = 0x08000000 | 0x00004000
+            # stockfish.exe is a console program: without this flag Windows opens a cmd window behind the app (0x08000000 = CREATE_NO_WINDOW).
+            # It keeps normal priority: at "below normal" Windows starves it as soon as a browser or anything else is busy, and a review
+            # then crawls. The computer stays responsive anyway because the engine leaves two cores free.
+            extra["creationflags"] = 0x08000000
 
         def launch():
-            raw = chess.engine.SimpleEngine.popen_uci(path, **extra)
+            # timeout=None: python-chess otherwise gives every engine call only 10 s and raises TimeoutError, which killed reviews on slow
+            # or busy computers. A call that really hangs is caught by the watchdog in _Shared instead.
+            raw = chess.engine.SimpleEngine.popen_uci(path, timeout=None, **extra)
             raw.configure({"Threads": threads, "Hash": hash_mb})
             try:
-                os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 10)
+                os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 5)
             except (OSError, AttributeError):
                 pass
             return raw
@@ -375,7 +379,7 @@ def review_job(jid, p):
         STORE.save_review(res["id"], res, {"source": "played", "summary": summary})
         job.update(done=True, game=res, gameId=res["id"])
     except Exception as e:  # report to the page instead of dying silently
-        job.update(done=True, error=str(e))
+        job.update(done=True, error=str(e) or type(e).__name__)
 
 
 RUNNING = {}            # game id -> job id, so pressing Review twice reuses the same job
@@ -437,7 +441,7 @@ def cc_review_job(jid, gid):
         job.update(done=True, cancelled=True)
     except Exception as e:
         log("review %s FAILED: %r" % (gid, e))
-        job.update(done=True, error=str(e))
+        job.update(done=True, error=str(e) or type(e).__name__)
     finally:
         RUNNING.pop(gid, None)
 

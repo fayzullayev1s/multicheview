@@ -54,7 +54,12 @@ def analyze_game(game, username, engine, depth, progress=None, multipv=1, on_slo
     # multipv=2 also records the second-best line, which the page uses to spot "Great" (only-move) finds
     def look(b):
         t0 = time.time()
-        r = engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
+        try:
+            r = engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
+        except Exception:
+            # the engine failed even after restarting: take a quick, shallow look at this position rather than losing the whole review
+            quick = chess.engine.Limit(depth=8, time=1.5)
+            r = engine.analyse(b, quick, multipv=multipv) if multipv > 1 else [engine.analyse(b, quick)]
         if on_slow and time.time() - t0 >= limit.time - 0.3:
             on_slow(len(steps), time.time() - t0, b.fen())          # this position used up its whole time budget (stopped before reaching the depth)
         return r
