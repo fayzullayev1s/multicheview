@@ -1,3 +1,16 @@
+## Multichess 0.1.4
+
+- Fixed: reviewing a long game no longer takes an hour. Every position now has a time budget (10 s for a short game, 2 s once a game passes 150 plies), so pawnless rook endings do not drag the review out.
+- Fixed: the engine restarts itself if it ever hangs or stops, and the review picks up where it was.
+- Review: the back / forward buttons keep stepping while you hold them.
+- Review: if you leave while a review is running, you are asked whether to keep reviewing or cancel it.
+- You can play against the bot (and use live analysis) while a review runs in the background.
+- Pieces: a second click on the selected piece deselects it. A lifted piece glides to the pointer and leans a little as you drag it.
+- Add your own piece set (twelve .svg or .png images named wK … bP) in Settings, Board.
+- New Interface transparency slider (Settings, Interface) for use with a background picture.
+- The analysis boxes and the history list no longer flash while something runs in the background.
+- A small diagnostic log (multichess.log) is kept next to your data; send it if a review ever misbehaves.
+
 ## Multichess 0.1.3
 
 - New: Game History updates by itself. A game you just finished on chess.com appears within a minute (and right when you come back to the app), no need to restart or log in again.

@@ -1,7 +1,7 @@
 ; Inno Setup script (Windows installer). Build:  ISCC installer.iss   (needs dist\Multichess\ from build_app.py)
 #define AppName "Multichess"
 #ifndef AppVersion
-  #define AppVersion "0.1.3"
+  #define AppVersion "0.1.4"
 #endif   ; build_windows.ps1 passes the real one from version.py: ISCC /DAppVersion=x.y.z installer.iss
 [Setup]
 AppId={{6D7C5D0E-5C1B-4B0A-9E55-4E7C6A4D11C2}
