@@ -123,12 +123,50 @@ LEVELS = [
 
 class _Shared:
     """The one Stockfish process, shared by live analysis, the bot and reviews. Every engine call takes the lock for its own
-    duration only, so a long review does not block the board: requests interleave position by position."""
+    duration only, so a long review does not block the board: requests interleave position by position.
 
-    def __init__(self, engine):
+    It also looks after the process: if Stockfish dies, or one call hangs for HANG_SECS (every normal call is capped at a few
+    seconds to half a minute), the process is killed and started again and the call is repeated, so a long review never freezes."""
+
+    HANG_SECS = 100
+
+    def __init__(self, engine, launch=None):
         self._e = engine
+        self._launch = launch
         self._lock = threading.RLock()
+        self._rlock = threading.Lock()
+        self._gen = 0                        # bumps with every restart
+        self._busy = 0.0                     # when the call in progress started (0 = idle)
         self.id = engine.id
+        if launch:
+            threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self):
+        while True:
+            time.sleep(5)
+            started = self._busy
+            if started and time.time() - started > self.HANG_SECS:
+                self.revive(self._gen)
+
+    def revive(self, gen):
+        """Kill the current process and start a fresh one (once per generation, whoever notices first)."""
+        with self._rlock:
+            if gen != self._gen or not self._launch:
+                return
+            old = self._e
+            try:
+                old.transport.kill()
+            except Exception:
+                pass
+            for attempt in range(3):
+                try:
+                    self._e = self._launch()
+                    break
+                except Exception:
+                    time.sleep(1)
+            else:
+                raise RuntimeError("could not restart Stockfish")
+            self._gen += 1
 
     def __getattr__(self, name):
         attr = getattr(self._e, name)
@@ -136,8 +174,18 @@ class _Shared:
             return attr
 
         def locked(*a, **k):
-            with self._lock:
-                return attr(*a, **k)
+            for attempt in range(3):
+                with self._lock:
+                    gen = self._gen
+                    self._busy = time.time()
+                    try:
+                        return getattr(self._e, name)(*a, **k)
+                    except chess.engine.EngineTerminatedError:
+                        pass                 # the process died or was killed: restart it below and try again
+                    finally:
+                        self._busy = 0.0
+                self.revive(gen)
+            raise RuntimeError("Stockfish keeps stopping")
         return locked
 
 
@@ -158,20 +206,24 @@ class Engine:
             # stockfish.exe is a console program: without this flag Windows opens a cmd window behind the app.
             # 0x08000000 = CREATE_NO_WINDOW, 0x00004000 = BELOW_NORMAL_PRIORITY_CLASS (the Windows "nice 10")
             extra["creationflags"] = 0x08000000 | 0x00004000
-        raw = chess.engine.SimpleEngine.popen_uci(path, **extra)
-        raw.configure({"Threads": threads, "Hash": hash_mb})
-        try:
-            os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 10)
-        except (OSError, AttributeError):
-            pass
-        self.e = _Shared(raw)
+
+        def launch():
+            raw = chess.engine.SimpleEngine.popen_uci(path, **extra)
+            raw.configure({"Threads": threads, "Hash": hash_mb})
+            try:
+                os.setpriority(os.PRIO_PROCESS, raw.transport.get_pid(), 10)
+            except (OSError, AttributeError):
+                pass
+            return raw
+
+        raw = launch()
+        self.e = _Shared(raw, launch)
         self.lock = _NoLock()                 # compatibility: locking now happens per engine call inside .e
         self.name = raw.id.get("name", "Stockfish")
-        self._raw = raw
 
     def close(self):
         try:
-            self._raw.quit()
+            self.e._e.quit()
         except Exception:
             pass
 

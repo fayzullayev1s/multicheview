@@ -602,5 +602,6 @@
  "upd.auto": "Yangilanishni avtomatik tekshirish",
  "upd.auto_d": "Ishga tushganda Multichess jimgina yangi versiyani qidiradi va topsa, xabar beradi.",
  "hist.no_moves": "Yurish yo‘q",
- "review.no_moves": "Bu o‘yinda birorta ham yurish qilinmagan (masalan, birinchi yurishdan oldin durrang kelishilgan), shuning uchun tahlil qilinadigan narsa yo‘q."
+ "review.no_moves": "Bu o‘yinda birorta ham yurish qilinmagan (masalan, birinchi yurishdan oldin durrang kelishilgan), shuning uchun tahlil qilinadigan narsa yo‘q.",
+ "err.job_lost": "Tahlil bilan aloqa uzildi. Tahlilni qaytadan boshlang."
 }

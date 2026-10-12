@@ -65,10 +65,15 @@ async function startReview() {
   try {
     const j = await api("/api/review-game", { id: g.id });
     if (!j.cached) {
+      let fails = 0;
       for (;;) {
         await sleep(450);
-        const s = await api("/api/job?id=" + j.job);
+        let s = null;
+        // one slow or failed status request must not end a long review: ask again (the job itself runs on the server)
+        try { s = await Promise.race([api("/api/job?id=" + j.job), sleep(15000).then(() => null)]); } catch (e) { s = null; }
         if (!R.job || R.g !== g) return;                      // user left; the job keeps running on the server
+        if (!s) { if (++fails > 60) throw new Error(t("err.job_lost")); continue; }
+        fails = 0;
         R.job.progress = s.progress || R.job.progress; R.job.stage = s.stage;
         if (s.done) { if (s.error) throw new Error(s.error); break; }
         renderPanel();

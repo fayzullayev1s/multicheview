@@ -43,7 +43,7 @@ def analyze_game(game, username, engine, depth, progress=None, multipv=1):
         return None
     me = chess.WHITE if white == username else chess.BLACK
 
-    limit = chess.engine.Limit(depth=depth)
+    limit = chess.engine.Limit(depth=depth, time=30)      # depth is the aim; 30 s is only a safety cap for a freak position
     board = game.board()
     # multipv=2 also records the second-best line, which the page uses to spot "Great" (only-move) finds
     look = lambda b: engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
@@ -125,7 +125,7 @@ def play_line(board, moves, limit=8):
 def enrich_ply(engine, depth, ply, me):
     board = chess.Board(ply["fen"])
     played = chess.Move.from_uci(ply["uci"])
-    limit = chess.engine.Limit(depth=depth)
+    limit = chess.engine.Limit(depth=depth, time=30)      # depth is the aim; 30 s is only a safety cap for a freak position
 
     multi = engine.analyse(board, limit, multipv=4)
     top = multi[0]
