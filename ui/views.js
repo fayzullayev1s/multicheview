@@ -180,6 +180,26 @@ async function syncNewGames() {
     if (j.added) { toast(tn("pull.added", j.added)); Sound.play("notify"); }
   } catch (e) { /* offline or chess.com unreachable: keep showing what we already have */ }
 }
+// New chess.com games show up in Game History while the app stays open: check every 45 s (and when the window comes back to the front).
+let autoSyncBusy = false, autoSyncAt = 0;
+async function autoSync(force) {
+  const u = LIB.config && LIB.config.username;
+  if (!API.on || !u || autoSyncBusy || document.hidden) return;
+  if (!force && Date.now() - autoSyncAt < 30000) return;
+  autoSyncBusy = true; autoSyncAt = Date.now();
+  try {
+    const j = await api("/api/pull", { count: 50, sync: true });
+    if (j.added) {
+      LIB.history = j.history; LIB.history.stale = false;
+      toast(tn("pull.added", j.added)); Sound.play("notify");
+      if (App.route === "history") renderHistory();
+    }
+  } catch (e) { /* offline or chess.com unreachable: try again next time */ }
+  autoSyncBusy = false;
+}
+setInterval(() => autoSync(false), 45000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoSync(false); });
+window.addEventListener("focus", () => autoSync(false));
 async function renderHistory() {
   showView("vPage"); markNav("history");
   const pg = $("page");

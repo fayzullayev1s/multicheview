@@ -4,7 +4,7 @@ const Board = (() => {
   let o = { fen: Chess.START, flip: false, hl: {}, arrows: [], badge: null }, pos = P0(Chess.START), key = "";
   let inter = null, sel = null, drag = null, rdown = null, promoOpen = null, lastAltKey = false;
   let uArrows = [], uMarks = {};
-  const UCOL = { o: "rgba(255,170,0,.85)", g: "rgba(130,190,70,.88)", b: "rgba(72,162,255,.88)", r: "rgba(240,72,60,.88)" };
+  const UCOL = { o: "rgb(255,170,0)", g: "rgb(130,190,70)", b: "rgb(72,162,255)", r: "rgb(240,72,60)" };      // drawn at 62% opacity as one group (see drawUser)
   const UMARK = { o: "rgba(235,97,80,.8)", g: "rgba(130,190,70,.8)", b: "rgba(72,162,255,.8)", r: "rgba(235,97,80,.8)" };
   const cell = (s) => { const i = Chess.parseSq(s), f = i & 7, r = i >> 3; return o.flip ? [7 - f, 7 - r] : [f, r]; };
   const moves = () => (!inter ? [] : inter.premove ? inter._pm || (inter._pm = Chess.premoves(inter.pos, inter.white)) : inter.pos.legal());
@@ -62,25 +62,27 @@ const Board = (() => {
     }
     sqL.innerHTML = h;
   }
-  function arrow(from, to, color, op = 0.82) {
+  function arrow(from, to, color, op = 0.82, user = false) {
     const [x1, y1] = cell(from), [x2, y2] = cell(to);
     const ax = x1 + 0.5, ay = y1 + 0.5, bx = x2 + 0.5, by = y2 + 0.5, dx = x2 - x1, dy = y2 - y1;
-    const w = 0.24, hw = 0.32, hl = 0.44;
+    // user (right-click) arrows are slimmer than the engine's, and begin off the piece, a little way out from the square's centre
+    const w = user ? 0.15 : 0.24, hw = user ? 0.2 : 0.32, hl = user ? 0.34 : 0.44;
     const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
     let pts, lx, ly;                               // pts = shaft polyline, (lx, ly) = direction of the last leg
     if (knight) {
       const cx = Math.abs(dy) > Math.abs(dx) ? ax : bx, cy = Math.abs(dy) > Math.abs(dx) ? by : ay;
       pts = [[ax, ay], [cx, cy]]; lx = bx - cx; ly = by - cy;
+      if (user) { const fx = cx - ax, fy = cy - ay, fl = Math.hypot(fx, fy) || 1; pts[0] = [ax + fx / fl * 0.3, ay + fy / fl * 0.3]; }
     } else { pts = [[ax, ay]]; lx = bx - ax; ly = by - ay; }
     const L = Math.hypot(lx, ly) || 1, ux = lx / L, uy = ly / L, ex = bx - ux * hl, ey = by - uy * hl;
-    if (!knight) { const s0 = Math.hypot(bx - ax, by - ay); pts[0] = [ax + ux * Math.min(0.15, s0 / 4), ay + uy * Math.min(0.15, s0 / 4)]; }
+    if (!knight) { const s0 = Math.hypot(bx - ax, by - ay), off = user ? Math.min(0.3, s0 / 3) : Math.min(0.15, s0 / 4); pts[0] = [ax + ux * off, ay + uy * off]; }
     pts.push([ex, ey]);
     const nx = -uy, ny = ux, head = [[ex + nx * hw, ey + ny * hw], [bx, by], [ex - nx * hw, ey - ny * hw]];
     const P = (p) => p.map((q) => q[0].toFixed(3) + "," + q[1].toFixed(3)).join(" ");
     return `<g opacity="${op}"><polyline points="${P(pts)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><polygon points="${P(head)}" fill="${color}" stroke="${color}" stroke-width="0.04" stroke-linejoin="round"/></g>`;
   }
   function drawUser() {
-    uaL.innerHTML = uArrows.map((a) => arrow(a.from, a.to, UCOL[a.c], 1)).join("");
+    uaL.innerHTML = uArrows.map((a) => arrow(a.from, a.to, UCOL[a.c], 0.62, true)).join("");
   }
   function sqAt(cx, cy) {
     const r = el.getBoundingClientRect(), x = Math.floor(((cx - r.left) / r.width) * 8), y = Math.floor(((cy - r.top) / r.height) * 8);

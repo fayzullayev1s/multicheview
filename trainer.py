@@ -764,7 +764,7 @@ def serve(port, data_dir, engine_path=None, offline=False):
     STORE.clean_cache()                 # month downloads older than a week are only a cache
     configure_explorer()
     cores = os.cpu_count() or 4
-    LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(4, cores // 2)), 256)     # one process for everything
+    LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(8, cores - 2)), 512)     # one process for everything
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 

@@ -1,3 +1,9 @@
+## Multichess 0.1.3
+
+- New: Game History updates by itself. A game you just finished on chess.com appears within a minute (and right when you come back to the app), no need to restart or log in again.
+- Faster reviews: the engine now uses more of your processor (up to 8 threads, 512 MB hash instead of up to 4 threads and 256 MB). On the same Mac a review is about 1.8x faster. Stockfish does not run on graphics cards (no CUDA/GPU support), so more CPU threads is the way to speed it up.
+- Right-click arrows are slimmer and softer, and start a little away from the piece instead of on top of it.
+
 ## Multichess 0.1.2
 
 - Fixed: games with no moves (for example a draw agreed before the first move on chess.com) made "Start Review" do nothing. They are now labelled "No moves" in Game History and the review panel explains why there is nothing to review.

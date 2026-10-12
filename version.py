@@ -1,2 +1,2 @@
 """The one place the app version lives. Build scripts and the updater read it from here."""
-__version__ = "0.1.2"
+__version__ = "0.1.3"
