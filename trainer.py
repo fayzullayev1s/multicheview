@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 import urllib.parse
 import uuid
 import webbrowser
@@ -496,6 +497,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"avatar": opponent_avatar(name)})
         elif path == "/api/storage":
             self.send_json(STORE.storage())
+        elif path == "/api/alive":
+            ALIVE["t"] = time.time()
+            self.send_json({"ok": True})
         elif path == "/api/update":
             self.send_json(updater.check())
         elif path == "/api/update-status":
@@ -756,6 +760,9 @@ def serve(port, data_dir, engine_path=None, offline=False):
     cores = os.cpu_count() or 4
     LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(4, cores // 2)), 256)     # one process for everything
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+ALIVE = {"t": 0.0}                                # last time a page said hello (used when the app runs in the browser)
 
 
 def quit_app():

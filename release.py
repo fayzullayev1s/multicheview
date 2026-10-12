@@ -4,7 +4,8 @@
     python release.py             # writes dist/latest.yml and dist/latest-mac.yml for the version in version.py
     python release.py --publish   # ... and creates the GitHub release with the installers + the two yml files
 
-Needs dist/Multichess-Setup-<v>.exe (built on Windows) and dist/Multichess-<v>.dmg (built on macOS). The notes come from
+Needs dist/Multichess-Setup-<v>.exe (built on Windows) and dist/Multichess-<v>.dmg (built on macOS); the Linux
+AppImages (Multichess-<v>-x86_64.AppImage / -aarch64.AppImage) are included when present. The notes come from
 the "## Multichess <v>" section of RELEASE_NOTES.md. The in-app updater reads latest.yml / latest-mac.yml (see updater.py).
 """
 import base64
@@ -43,10 +44,16 @@ def feed(path, version, body):
 def main():
     body = notes(V)
     assets = []
-    for name, yml in ((f"Multichess-Setup-{V}.exe", "latest.yml"), (f"Multichess-{V}.dmg", "latest-mac.yml")):
+    # Windows and macOS are required; the Linux AppImages (one per CPU) are added when they have been built
+    builds = [(f"Multichess-Setup-{V}.exe", "latest.yml", True), (f"Multichess-{V}.dmg", "latest-mac.yml", True),
+              (f"Multichess-{V}-x86_64.AppImage", "latest-linux.yml", False), (f"Multichess-{V}-aarch64.AppImage", "latest-linux-arm64.yml", False)]
+    for name, yml, required in builds:
         p = os.path.join(DIST, name)
         if not os.path.isfile(p):
-            sys.exit(f"missing {p}")
+            if required:
+                sys.exit(f"missing {p}")
+            print("skipping (not built):", name)
+            continue
         y = os.path.join(DIST, yml)
         open(y, "w").write(updater.dump_yaml(feed(p, V, body)))
         assets += [p, y]

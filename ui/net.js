@@ -8,7 +8,7 @@ async function api(path, body) {
 }
 async function apiInit() {
   if (!location.protocol.startsWith("http")) return false;
-  try { const j = await api("/api/ping"); API.on = !!j.ok; API.engine = j.engine || "Stockfish"; API.version = j.version || ""; API.levels = j.levels || []; } catch (e) { API.on = false; }
+  try { const j = await api("/api/ping"); API.on = !!j.ok; API.engine = j.engine || "Stockfish"; API.version = j.version || ""; setInterval(() => { fetch("/api/alive").catch(() => {}); }, 5000); API.levels = j.levels || []; } catch (e) { API.on = false; }
   return API.on;
 }
 

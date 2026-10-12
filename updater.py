@@ -31,8 +31,21 @@ from version import __version__
 
 REPO = "smoker070/multichess-releases"
 FEED_BASE = os.environ.get("MULTICHESS_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/"
-FEED_FILE = "latest.yml" if sys.platform == "win32" else "latest-mac.yml"
+import platform
+
+
+def _feed_file():
+    if sys.platform == "win32":
+        return "latest.yml"
+    if sys.platform == "darwin":
+        return "latest-mac.yml"
+    return "latest-linux.yml" if platform.machine().lower() in ("x86_64", "amd64") else "latest-linux-arm64.yml"
+
+
+FEED_FILE = _feed_file()
 FROZEN = getattr(sys, "frozen", False)
+APPIMAGE = os.environ.get("APPIMAGE") if sys.platform.startswith("linux") else None      # path of the running .AppImage, if any
+CAN_INSTALL = FROZEN and (sys.platform != "linux" or bool(APPIMAGE))
 UA = {"User-Agent": f"Multichess/{__version__}"}
 
 LOG = os.path.join(tempfile.gettempdir(), "multichess-update.log")      # what the updater did, for when an update does not go through
@@ -100,7 +113,7 @@ def _get(url, timeout=10):
 def check():
     """Fetch the feed and compare. Never raises: a failed check just reports the error."""
     global _info
-    info = {"current": __version__, "available": False, "canInstall": FROZEN, "error": None}
+    info = {"current": __version__, "available": False, "canInstall": CAN_INSTALL, "error": None}
     try:
         with _get(FEED_BASE + FEED_FILE) as r:
             feed = parse_yaml(r.read().decode("utf-8", "replace"))
@@ -127,7 +140,7 @@ def _set(**kw):
 
 def start_install(on_exit):
     """Download, verify and apply the update in a background thread. `on_exit` quits the app once the installer is launched."""
-    if not FROZEN:
+    if not CAN_INSTALL:
         raise RuntimeError("updates are only applied to the installed app")
     if _info is None or not _info.get("available"):
         raise RuntimeError("no update to install")
@@ -174,6 +187,8 @@ def _apply(path, version):
                          creationflags=flags, close_fds=True)
     elif sys.platform == "darwin":
         _apply_mac(path)
+    elif sys.platform.startswith("linux") and APPIMAGE:
+        _apply_appimage(path)
     else:
         raise RuntimeError("automatic updates are not available on this system")
 
@@ -214,3 +229,15 @@ open "{bundle}"
 """)
     os.chmod(script, 0o755)
     subprocess.Popen(["/bin/bash", script], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _apply_appimage(new_file):
+    """Linux: swap the running .AppImage for the downloaded one (renaming over a running file is fine on Linux) and start it."""
+    import shutil
+    target = APPIMAGE
+    staged = target + ".update"
+    shutil.copyfile(new_file, staged)
+    os.chmod(staged, 0o755)
+    os.replace(staged, target)
+    env = {k: v for k, v in os.environ.items() if k not in ("APPIMAGE", "APPDIR", "ARGV0", "OWD")}
+    subprocess.Popen([target], start_new_session=True, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
