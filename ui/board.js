@@ -128,20 +128,41 @@ const Board = (() => {
     if (!inter) return;
     if (sel && s !== sel && tryMove(sel, s, false)) return;
     if (own(s) && targets(s).length) {
+      const wasSel = sel === s;
       sel = s; drawSquares();
-      drag = { s, pe: pcL.querySelector(`.pc[data-sq="${s}"]:not(.fade)`), x0: e.clientX, y0: e.clientY, moved: false, ghost: null };
+      drag = { s, wasSel, pe: pcL.querySelector(`.pc[data-sq="${s}"]:not(.fade)`), x0: e.clientX, y0: e.clientY, moved: false, ghost: null, vx: 0, tilt: 0, lx: e.clientX, lt: performance.now(), px: e.clientX, py: e.clientY };
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* released already */ }
     } else if (sel) { sel = null; drawSquares(); }
     else if (inter.premove && inter.hasPremove) inter.onCancel();
     else if (pos.b[Chess.parseSq(s)]) Sound.play("illegal", 0.5);
   });
+  // A lifted piece glides from its square to the pointer (about 140 ms), leans a little in the direction it is moved and settles when
+  // you stop. The scale lives inside `transform` on purpose: the CSS `scale` property would also scale the pixel offset.
+  function dragFrame() {
+    const d = drag; if (!d || !d.moved || !d.pe) return;
+    const r = el.getBoundingClientRect(), size = r.width / 8, now = performance.now();
+    if (now - d.lt > 50) d.vx *= 0.85;                                           // pointer stopped: the lean eases back
+    d.tilt += (Math.max(-9, Math.min(9, d.vx * 10)) - d.tilt) * 0.2;
+    const k = Math.min(1, (now - d.t0) / 140), glide = (1 - k) * (1 - k) * (1 - k);   // 1 -> 0, easing out
+    const x = d.px - r.left - size / 2 + d.ox * glide, y = d.py - r.top - size / 2 + d.oy * glide;
+    d.pe.style.transform = `translate(${x}px,${y}px) rotate(${d.tilt.toFixed(2)}deg) scale(${(1 + 0.12 * Math.min(1, k * 2)).toFixed(3)})`;
+    requestAnimationFrame(dragFrame);
+  }
   el.addEventListener("pointermove", (e) => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
-    if (!drag.moved && drag.pe) { drag.ghost = drag.pe.cloneNode(); drag.ghost.classList.add("ghost"); pcL.appendChild(drag.ghost); }
-    drag.moved = true;
-    const r = el.getBoundingClientRect(), size = r.width / 8;
-    if (drag.pe) { drag.pe.classList.add("drag"); drag.pe.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px) scale(1.1)`; }
+    const r = el.getBoundingClientRect(), size = r.width / 8, now = performance.now();
+    if (!drag.moved) {
+      if (drag.pe) { drag.ghost = drag.pe.cloneNode(); drag.ghost.classList.add("ghost"); pcL.appendChild(drag.ghost); drag.pe.classList.add("drag"); }
+      const [cx, cy] = cell(drag.s);                                            // where the piece rests, relative to where it will be held
+      drag.ox = cx * size - (e.clientX - r.left - size / 2); drag.oy = cy * size - (e.clientY - r.top - size / 2);
+      drag.t0 = now; drag.lx = e.clientX; drag.lt = now; drag.moved = true;
+      requestAnimationFrame(dragFrame);
+    } else {
+      const dt = Math.max(1, now - drag.lt);
+      drag.vx = drag.vx * 0.6 + 0.4 * ((e.clientX - drag.lx) / dt); drag.lx = e.clientX; drag.lt = now;
+    }
+    drag.px = e.clientX; drag.py = e.clientY;
     const s = sqAt(e.clientX, e.clientY);
     sqL.querySelectorAll(".hover").forEach((n) => n.classList.remove("hover"));
     if (s) { const n = sqL.querySelector(`[data-sq="${s}"]`); if (n) n.classList.add("hover"); }
@@ -156,7 +177,7 @@ const Board = (() => {
     }
     if (!drag) return;
     const d = drag; drag = null;
-    if (!d.moved) return;
+    if (!d.moved) { if (d.wasSel) { sel = null; drawSquares(); } return; }
     const s = sqAt(e.clientX, e.clientY);
     if (s && s !== d.s && tryMove(d.s, s, true)) { if (d.ghost) d.ghost.remove(); return; }
     snapBack(); if (s && s !== d.s) Sound.play("illegal", 0.6);

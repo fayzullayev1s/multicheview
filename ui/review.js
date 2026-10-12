@@ -64,6 +64,7 @@ async function startReview() {
   renderPanel();
   try {
     const j = await api("/api/review-game", { id: g.id });
+    if (R.job) R.job.id = j.job;
     if (!j.cached) {
       let fails = 0;
       for (;;) {
@@ -75,8 +76,8 @@ async function startReview() {
         if (!s) { if (++fails > 60) throw new Error(t("err.job_lost")); continue; }
         fails = 0;
         R.job.progress = s.progress || R.job.progress; R.job.stage = s.stage;
-        if (s.done) { if (s.error) throw new Error(s.error); break; }
-        renderPanel();
+        if (s.done) { if (s.cancelled) return; if (s.error) throw new Error(s.error); break; }
+        if (!updateJobPanel()) renderPanel();            // only the numbers change: touch those, do not rebuild (and re-animate) the panel
       }
     }
     const r = await loadReview(g.id);
@@ -255,16 +256,30 @@ function reviewPanel() {
   return card + btnRow +
     `<div class="elines" id="elines">${linesHTML(gameFen(g, R.k), 2)}</div><div class="mwrap" id="mwrap">${moveList(g, R.k)}</div>` + graph(g, R.k) + secActions;
 }
+// Update the running review's progress numbers in place. Returns false when the panel is not on screen (then the caller redraws it).
+function updateJobPanel() {
+  const j = R.job, txt = $("jobTxt"), bar = $("jobBar");
+  if (!j || !txt || !bar || !$("jobPct")) return false;
+  const [i, n] = j.progress, pct = n ? Math.round((100 * i) / n) : 0, mist = j.stage === "mistakes";
+  txt.textContent = mist ? t("job.mistakes") : t("job.moves", { i, n });
+  $("jobPct").textContent = (mist ? 100 : pct) + "%";
+  bar.style.width = (mist ? 100 : pct) + "%";
+  const s1 = $("jobS1"), s2 = $("jobS2");
+  if (s1) { s1.className = i > 0 ? "ok" : ""; s1.textContent = (i > 0 ? "✓" : "○") + " " + t("job.step1"); }
+  if (s2) { s2.className = mist ? "ok" : ""; s2.textContent = (mist ? "✓" : "○") + " " + t("job.step2"); }
+  const el = $("jobSecs"); if (el) el.textContent = t("job.elapsed", { s: Math.max(0, Math.round((performance.now() - j.t0) / 1000)) });
+  return true;
+}
 function unreviewedPanel(g) {
   const m = g.meta || {}, r = resultFor(g);
   if (R.job) {
     const [i, n] = R.job.progress, pct = n ? Math.round((100 * i) / n) : 0, mist = R.job.stage === "mistakes";
     const secs = Math.max(0, Math.round((performance.now() - R.job.t0) / 1000));
     return coach(`<div class="head"><span class="t"><b>${t("job.title")}</b></span></div><p>${t("job.sub", { engine: esc(API.engine || "Stockfish") })}</p>`) +
-      `<div class="prog"><div class="big"><span>${mist ? t("job.mistakes") : t("job.moves", { i, n })}</span><span>${mist ? 100 : pct}%</span></div>` +
-      `<div class="pbar"><i style="width:${mist ? 100 : pct}%"></i></div>` +
-      `<div class="steps"><div class="${i > 0 ? "ok" : ""}">${i > 0 ? "✓" : "○"} ${t("job.step1")}</div><div class="${mist ? "ok" : ""}">${mist ? "✓" : "○"} ${t("job.step2")}</div><div>○ ${t("job.step3")}</div></div>` +
-      `<div class="small muted">${t("job.elapsed", { s: secs })}</div></div>` + `<div class="mwrap" id="mwrap">${moveList(g, R.k)}</div>`;
+      `<div class="prog"><div class="big"><span id="jobTxt">${mist ? t("job.mistakes") : t("job.moves", { i, n })}</span><span id="jobPct">${mist ? 100 : pct}%</span></div>` +
+      `<div class="pbar"><i id="jobBar" style="width:${mist ? 100 : pct}%"></i></div>` +
+      `<div class="steps"><div id="jobS1" class="${i > 0 ? "ok" : ""}">${i > 0 ? "✓" : "○"} ${t("job.step1")}</div><div id="jobS2" class="${mist ? "ok" : ""}">${mist ? "✓" : "○"} ${t("job.step2")}</div><div>○ ${t("job.step3")}</div></div>` +
+      `<div class="small muted" id="jobSecs">${t("job.elapsed", { s: secs })}</div></div>` + `<div class="mwrap" id="mwrap">${moveList(g, R.k)}</div>`;
   }
   return coach(`<div class="head"><span class="t"><b>${t(r === "W" ? "res.won" : r === "L" ? "res.lost" : "res.draw")}</b> ${esc(howEnded(g.termination))}</span></div>` +
       `<p>${esc(m.opening || "")}${m.opening ? " · " : ""}${tn("moves_n", Math.ceil(g.plies.length / 2))}</p><p>${t("game.not_reviewed")}</p>`) +

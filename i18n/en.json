@@ -604,5 +604,22 @@
  "upd.auto_d": "On start, Multichess quietly looks for a newer version and tells you if there is one.",
  "hist.no_moves": "No moves",
  "review.no_moves": "No moves were played in this game (for example a draw agreed before the first move), so there is nothing to review.",
- "err.job_lost": "Lost contact with the analysis. Please press Review again."
+ "err.job_lost": "Lost contact with the analysis. Please press Review again.",
+ "leave.title": "A review is running",
+ "leave.text": "Leaving now would stop the analysis of this game. Keep waiting here, or cancel the review?",
+ "leave.stay": "Keep reviewing",
+ "leave.cancel": "Cancel review",
+ "pc.add": "Add your own",
+ "pc.format": "Your own set: pick 12 images named wK wQ wR wB wN wP (white king, queen, rook, bishop, knight, pawn) and bK bQ bR bB bN bP (black), all .svg or all .png (square, transparent background; PNG at least 256 px, at most 1.5 MB each). Select all twelve files at once.",
+ "pc.bad": "Check the file names. Expected wK.svg … bP.svg (or .png). Problem: {list}",
+ "pc.name_title": "Name your piece set",
+ "pc.name_text": "Letters and numbers only.",
+ "pc.name_ph": "my-set",
+ "pc.save": "Save",
+ "pc.saved": "Piece set “{n}” added",
+ "pc.delete": "Remove",
+ "pc.delete_q": "Remove the set “{n}”?",
+ "cancel": "Cancel",
+ "set.ui_opacity": "Interface transparency",
+ "set.ui_opacity_d": "With a background picture: how solid the panels, menu and cards are. Lower = more of the picture shows through."
 }

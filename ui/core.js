@@ -15,18 +15,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
   liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true }, store.get("settings", {}));
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
+const PIECE_EXT = {};            // set name -> "svg" | "png" (custom sets may be PNG); filled from /api/pieces
 function pieceSrc(ch) {
   if (!ch) return "";
   if (!Settings.pieces || Settings.pieces === "classic") return (PIECES && PIECES[ch]) || "";
   const color = ch === ch.toUpperCase() ? "w" : "b";
-  return `/pieces/${Settings.pieces}/${color}${ch.toUpperCase()}.svg`;
+  return `/pieces/${Settings.pieces}/${color}${ch.toUpperCase()}.${PIECE_EXT[Settings.pieces] || "svg"}`;
 }
 function preloadPieceSet(setName) {
   if (!setName || setName === "classic") return;
   ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"].forEach((ch) => {
     const img = new Image();
     const color = ch === ch.toUpperCase() ? "w" : "b";
-    img.src = `/pieces/${setName}/${color}${ch.toUpperCase()}.svg`;
+    img.src = `/pieces/${setName}/${color}${ch.toUpperCase()}.${PIECE_EXT[setName] || "svg"}`;
   });
 }
 const PR = {};
@@ -109,6 +110,7 @@ function applySettings() {
   bg.style.background = key === "custom" ? `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key === "custom" ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
+  document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
   store.set("settings", Settings);
 }
 const fmtEv = (cp, mate) => (mate != null ? "M" + Math.abs(mate) : Math.abs(cp) >= 1000 ? "10+" : (Math.abs(cp) / 100).toFixed(1));

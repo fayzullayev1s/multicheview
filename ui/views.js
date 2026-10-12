@@ -5,8 +5,36 @@ function markNav(route) {
   const isPz = ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(route);
   document.querySelectorAll(".navi").forEach((b) => b.classList.toggle("on", (isPz && (b.dataset.route === "puzzles" || b.dataset.route === "practice")) || b.dataset.route === route || (route === "game" && b.dataset.route === "history")));
 }
+// ---- a small question box: askModal({ title, text, input, buttons: [{ label, value, green }] }) -> the chosen value (or { value, text })
+function askModal({ title, text, input, buttons }) {
+  return new Promise((resolve) => {
+    const host = document.createElement("div"); host.className = "modal-back";
+    host.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ""}${input ? `<input class="modal-in" type="text" maxlength="24" placeholder="${esc(input)}">` : ""}<div class="modal-btns">${buttons.map((b, i) => `<button class="btn${b.green ? " green" : ""}" data-i="${i}">${esc(b.label)}</button>`).join("")}</div></div>`;
+    const done = (v) => { host.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(buttons[0].value); } };
+    host.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { const val = buttons[+b.dataset.i].value; done(input ? { value: val, text: host.querySelector(".modal-in").value } : val); } });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(host);
+    const f = host.querySelector(".modal-in") || host.querySelector(".btn.green") || host.querySelector(".btn"); if (f) f.focus();
+  });
+}
+// A review that is running must not be left by accident: ask whether to keep it going or cancel it.
+async function askLeaveReview(wantedHash) {
+  if (leaveAsking) return; leaveAsking = true;
+  const g = R.g; if (g) go("game/" + g.id, true);
+  const v = await askModal({ title: t("leave.title"), text: t("leave.text"), buttons: [{ label: t("leave.stay"), value: "stay", green: true }, { label: t("leave.cancel"), value: "cancel" }] });
+  leaveAsking = false;
+  if (v === "cancel" && R.job) {
+    const id = R.job.id; R.job = null;
+    if (id) api("/api/job-cancel", { job: id }).catch(() => {});
+    if (g && LIB.history) { const h = LIB.history.games.find((x) => x.id === g.id); if (h) h.reviewing = false; }
+    location.replace(location.pathname + location.search + "#/" + wantedHash.replace(/^#?\/?/, "")); route();
+  } else { showView("vBoard"); renderPanel(); }
+}
+let leaveAsking = false;
 async function route() {
   const h = (location.hash || "").replace(/^#\/?/, ""), [name, ...rest] = h.split("/");
+  if (R.job && R.g && !(name === "game" && rest.join("/") === R.g.id)) return askLeaveReview(h || "history");
   hideToastIfStale();
   if (typeof closePuzzlesFlyout === "function") closePuzzlesFlyout(true);
   if (typeof closeAccountPopup === "function") closeAccountPopup();
@@ -162,7 +190,7 @@ function historyRow(g, i) {
   else right = `<div class="acol revbtn"><button class="btn sm" data-review="${esc(g.id)}">${t("hist.review")}</button></div>`;
   const favs = store.get("fav", {}), isFav = !!(g.id && favs[g.id]);
   const favHeart = isFav ? ` <span title="${t("fav.remove")}"><svg viewBox="0 0 24 24" width="12" height="12" fill="#e5604f" style="vertical-align:-1px;margin-left:3px"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>` : "";
-  return `<div class="hrow" data-game="${esc(g.id)}" style="animation-delay:${Math.min(i, 12) * 25}ms">
+  return `<div class="hrow" data-game="${esc(g.id)}" style="${HV.animated ? "animation:none" : "animation-delay:" + Math.min(i, 12) * 25 + "ms"}">
     ${thumbSVG(g.fen, !g.myWhite)}
     <div class="tc">${TC_ICON[g.timeClass] || TC_ICON.rapid}<span>${esc(tcLabel(g))}</span></div>
     <div class="pl">${p(g.white, true)}${p(g.black, false)}<div class="meta">${g.opening ? `<span>${esc(g.opening)}</span>` : ""}<span>${tn("moves_n", Math.ceil((g.plies || 0) / 2))}</span><span>${esc(howEnded(g.termination) || t("end." + (g.how || "")))}</span></div></div>
@@ -229,6 +257,7 @@ async function renderHistory() {
       ${moreBoxHTML(list)}</div>`;
   window.scrollTo(0, stWin);
   if (pg) pg.scrollTop = stPg;
+  HV.animated = true;                               // the rows slide in once; later refreshes of the list stay perfectly still
   requestAnimationFrame(() => {
     window.scrollTo(0, stWin);
     if (pg) pg.scrollTop = stPg;
@@ -291,7 +320,7 @@ function renderInsights() {
 // ================================================================== settings
 let setTab = store.get("setTab", "board");
 let setQ = "";
-let cachedPieceSets = null;
+let cachedPieceSets = null, cachedCustom = [];
 let cachedScenes = null;
 let setAddAccOpen = false;
 
@@ -302,7 +331,7 @@ const SET_CATS = ["board", "gameplay", "analysis", "puzzles", "sound", "interfac
 function pieceSrcFor(setId, ch) {
   if (setId === "classic") return (PIECES && PIECES[ch]) || "";
   const color = ch === ch.toUpperCase() ? "w" : "b";
-  return `/pieces/${setId}/${color}${ch.toUpperCase()}.svg`;
+  return `/pieces/${setId}/${color}${ch.toUpperCase()}.${PIECE_EXT[setId] || "svg"}`;
 }
 
 function catIcon(cat) {
@@ -352,11 +381,14 @@ function settingsPieceSetsHTML() {
   let h = sets.map((s) => {
     const name = s === "classic" ? t("set.pieces_classic") : s.charAt(0).toUpperCase() + s.slice(1);
     const wN = pieceSrcFor(s, "N"), bK = pieceSrcFor(s, "k");
-    return `<button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}">
+    const del = cachedCustom.includes(s) ? `<span class="set-pc-del" data-pieces-del="${esc(s)}" role="button" title="${esc(t("pc.delete"))}">✕</span>` : "";
+    return `<div class="set-pc-wrap"><button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}">
       <div class="set-pc-prev"><span class="set-pc-img" style="background-image:url(${wN})"></span><span class="set-pc-img" style="background-image:url(${bK})"></span></div>
       <div class="set-pc-name">${esc(name)}</div>
-    </button>`;
+    </button>${del}</div>`;
   }).join("");
+  h += `<div class="set-pc-wrap"><button class="set-pc-card add" data-pieces-add="1"><div class="set-pc-prev"><span class="set-pc-plus">+</span></div><div class="set-pc-name">${t("pc.add")}</div></button></div>`;
+  h += `<div class="set-pieces-hint muted small" style="grid-column:1/-1">${t("pc.format")}</div>`;
   if (sets.length <= 1) {
     h += `<div class="set-pieces-hint muted small">${t("set.pieces_hint")}</div>`;
   }
@@ -449,6 +481,7 @@ function getSearchableItems() {
     { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
     { cat: "interface", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div><div class="swatches">${settingsSwatchesHTML()}</div><div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div><div class="scene-grid">${settingsScenesHTML()}</div></div>` },
     { cat: "interface", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
+    { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
     ...(Settings.bg === "custom" ? [{ cat: "interface", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
 
     { cat: "account", id: "account", label: t("set.accounts"), desc: "chess.com/" + ((LIB.config && LIB.config.username) || ""), html: () => settingsAccountsHTML() },
@@ -532,6 +565,7 @@ function renderSettingsRight(resetScroll = false) {
       <div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div>
       <div class="scene-grid">${settingsScenesHTML()}</div>
       <div style="margin-top:14px">${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}</div>
+      <div style="margin-top:14px">${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}</div>
       ${Settings.bg === "custom" ? `<div style="margin-top:14px">${ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`)}</div>` : ""}
     </div>`;
   } else if (setTab === "account") {
@@ -583,7 +617,7 @@ function handleResetClick(btn) {
       lang: I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en",
       theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
       liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true,
-      bg: "none", bgDim: 0.35, bgBlur: 0
+      bg: "none", bgDim: 0.35, bgBlur: 0, uiOpacity: 1
     });
     store.set("settings", Settings);
     applySettings(); applyI18n(); renderSettings(); toast(t("set.reset_settings_done"));
@@ -925,6 +959,7 @@ async function validatePieceSet() {
   if (!API.on || !Settings.pieces || Settings.pieces === "classic") return;
   try {
     const r = await api("/api/pieces");
+    Object.assign(PIECE_EXT, (r && r.ext) || {}); cachedCustom = (r && r.custom) || [];
     if (!((r && r.sets) || []).includes(Settings.pieces)) { Settings.pieces = "classic"; applySettings(); Board.refresh(); }
   } catch (e) {}
 }
@@ -940,12 +975,51 @@ async function validateScene() {
   } catch (e) {}
 }
 
+// ---- custom piece sets: pick twelve images (wK wQ wR wB wN wP bK bQ bR bB bN bP, .svg or .png), name the set, done
+function addCustomPieces() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.multiple = true; inp.accept = ".svg,.png,image/svg+xml,image/png";
+  inp.onchange = async () => {
+    const files = {}, bad = [];
+    for (const f of inp.files) {
+      const m = f.name.toLowerCase().match(/^([wb])([kqrbnp])\.(svg|png)$/);
+      if (!m) { bad.push(f.name); continue; }
+      files[m[1] + m[2].toUpperCase() + "." + m[3]] = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(f); });
+    }
+    const names = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"];
+    const ext = Object.keys(files).length ? Object.keys(files)[0].split(".")[1] : "svg";
+    const missing = names.filter((n) => !files[n + "." + ext]);
+    if (bad.length || missing.length) { toast(t("pc.bad", { list: esc((missing.length ? missing.map((n) => n + "." + ext) : bad).join(", ")) })); return; }
+    const first = inp.files[0] && inp.files[0].webkitRelativePath ? inp.files[0].webkitRelativePath.split("/")[0] : "";
+    const r = await askModal({ title: t("pc.name_title"), text: t("pc.name_text"), input: first || t("pc.name_ph"), buttons: [{ label: t("cancel"), value: "no" }, { label: t("pc.save"), value: "ok", green: true }] });
+    if (!r || r.value !== "ok") return;
+    try {
+      const res = await api("/api/pieces-upload", { name: r.text || first || "my-set", files });
+      cachedPieceSets = res.sets; cachedCustom = res.custom; Object.assign(PIECE_EXT, res.ext || {});
+      Settings.pieces = res.saved; preloadPieceSet(res.saved); applySettings(); Board.refresh(); renderSettingsRight();
+      toast(t("pc.saved", { n: esc(res.saved) }));
+    } catch (er) { toast(esc(er.message)); }
+  };
+  inp.click();
+}
+async function deleteCustomPieces(name) {
+  const v = await askModal({ title: t("pc.delete_q", { n: name }), text: "", buttons: [{ label: t("cancel"), value: "no", green: true }, { label: t("pc.delete"), value: "yes" }] });
+  if (v !== "yes") return;
+  try {
+    const res = await api("/api/pieces-delete", { name });
+    cachedPieceSets = res.sets; cachedCustom = res.custom;
+    if (Settings.pieces === name) { Settings.pieces = "classic"; applySettings(); Board.refresh(); }
+    renderSettingsRight();
+  } catch (er) { toast(esc(er.message)); }
+}
+
 function renderSettings() {
   if (cachedPieceSets === null) {
     cachedPieceSets = [];
     if (API.on) {
       api("/api/pieces").then((res) => {
         cachedPieceSets = (res && res.sets) || [];
+        Object.assign(PIECE_EXT, (res && res.ext) || {}); cachedCustom = (res && res.custom) || [];
         if (App.route === "settings") renderSettingsRight();
       }).catch(() => {});
     }
@@ -1072,6 +1146,9 @@ document.addEventListener("click", async (e) => {
     renderSettingsRight(true);
     return;
   }
+  const pdel = e.target.closest("[data-pieces-del]");
+  if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
+  if (e.target.closest("[data-pieces-add]")) { addCustomPieces(); return; }
   const sp = e.target.closest("[data-set-pieces]");
   if (sp) {
     Settings.pieces = sp.dataset.setPieces;
@@ -1229,8 +1306,21 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "bgFile" && e.target.files[0]) uploadBackground(e.target.files[0]).catch((err) => toast(esc(err.message)));
 });
 const navStep = (d) => { Sound.unlock(); if (App.mode === "review") { stopAuto(); stepReview(d); } else if (App.mode === "explore") stepExplore(d); else if (App.mode === "solve" && P.view) stepLine(d); };
-$("nPrev").onclick = () => navStep(-1);
-$("nNext").onclick = () => navStep(1);
+// Press once = one step; keep pressing = keeps stepping (like holding an arrow key). Click without a pointer (keyboard Enter/Space) still works.
+function holdRepeat(el, fn) {
+  let t = null, iv = null, fired = false;
+  const stop = () => { clearTimeout(t); clearInterval(iv); t = iv = null; };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    fired = true; fn(); stop();
+    t = setTimeout(() => { iv = setInterval(fn, 80); }, 380);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach((ev) => el.addEventListener(ev, stop));
+  el.addEventListener("click", () => { if (fired) { fired = false; return; } fn(); });
+}
+holdRepeat($("nPrev"), () => navStep(-1));
+holdRepeat($("nNext"), () => navStep(1));
 $("nPlay").onclick = () => { Sound.unlock(); toggleAuto(); };
 $("nFirst").onclick = () => { if (App.mode === "review") jumpReview(0); else if (App.mode === "explore") { X.i = 0; showExplore(null, "move"); } else if (P.view) stepLine(-P.view.k); };
 $("nLast").onclick = () => { if (App.mode === "review" && R.g) jumpReview(R.g.plies.length); else if (App.mode === "explore") { X.i = X.line.length; showExplore(null, "move"); } else if (P.view) stepLine(P.view.frames.length - 1 - P.view.k); };

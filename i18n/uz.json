@@ -603,5 +603,22 @@
  "upd.auto_d": "Ishga tushganda Multichess jimgina yangi versiyani qidiradi va topsa, xabar beradi.",
  "hist.no_moves": "Yurish yo‘q",
  "review.no_moves": "Bu o‘yinda birorta ham yurish qilinmagan (masalan, birinchi yurishdan oldin durrang kelishilgan), shuning uchun tahlil qilinadigan narsa yo‘q.",
- "err.job_lost": "Tahlil bilan aloqa uzildi. Tahlilni qaytadan boshlang."
+ "err.job_lost": "Tahlil bilan aloqa uzildi. Tahlilni qaytadan boshlang.",
+ "leave.title": "Tahlil ketyapti",
+ "leave.text": "Hozir chiqib ketsangiz, bu o‘yinning tahlili to‘xtaydi. Shu yerda kutib turasizmi yoki tahlilni bekor qilasizmi?",
+ "leave.stay": "Tahlilni davom ettirish",
+ "leave.cancel": "Tahlilni bekor qilish",
+ "pc.add": "O‘zingiznikini qo‘shish",
+ "pc.format": "O‘z to‘plamingiz: wK wQ wR wB wN wP (oq shoh, farzin, rux, fil, ot, piyoda) va bK bQ bR bB bN bP (qora) nomli 12 ta rasmni tanlang, hammasi .svg yoki hammasi .png bo‘lsin (kvadrat, shaffof fon; PNG kamida 256 px, har biri 1,5 MB gacha). O‘n ikkala faylni bir yo‘la belgilang.",
+ "pc.bad": "Fayl nomlarini tekshiring. Kerak: wK.svg … bP.svg (yoki .png). Muammo: {list}",
+ "pc.name_title": "Figuralar to‘plamiga nom bering",
+ "pc.name_text": "Faqat harf va raqamlar.",
+ "pc.name_ph": "my-set",
+ "pc.save": "Saqlash",
+ "pc.saved": "“{n}” to‘plami qo‘shildi",
+ "pc.delete": "O‘chirish",
+ "pc.delete_q": "“{n}” to‘plamini o‘chiraymi?",
+ "cancel": "Bekor qilish",
+ "set.ui_opacity": "Interfeys shaffofligi",
+ "set.ui_opacity_d": "Fon rasmi bilan: panellar, menyu va kartochkalar qanchalik zich bo‘lishi. Kichik qiymat = rasm ko‘proq ko‘rinadi."
 }

@@ -70,7 +70,7 @@ button { font: inherit; color: inherit; }
 .pcs { position: absolute; inset: 0; pointer-events: none; }
 .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background-size: 100%; background-repeat: no-repeat;
   transition: transform var(--anim) cubic-bezier(.3, .7, .4, 1); will-change: transform; z-index: 2; }
-.pc.drag { transition: none; z-index: 20; filter: drop-shadow(0 7px 7px rgba(0, 0, 0, .35)); cursor: grabbing; }
+.pc.drag { transition: none; z-index: 20; filter: drop-shadow(0 9px 8px rgba(0, 0, 0, .38)); cursor: grabbing; }
 .pc.ghost { opacity: .32; z-index: 1; transition: none; }
 .pc.fade { z-index: 1; transition: none; animation: capfade var(--anim) ease-in forwards; }
 @keyframes capfade { to { opacity: 0; transform: var(--t) scale(.7); } }
@@ -2364,3 +2364,28 @@ button[data-act="resign"].confirming {
 /* no visible scrollbar on the page itself, Game History and Settings (scrolling by wheel / trackpad / touch still works) */
 html, body, .main, .page, .set-content { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, .main::-webkit-scrollbar, .page::-webkit-scrollbar, .set-content::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* question box */
+.modal-back { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal { width: min(420px, 100%); background: var(--panel, #262421); color: var(--text); border-radius: 12px; padding: 20px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.modal h3 { margin: 0 0 8px; font-size: 18px; }
+.modal p { margin: 0 0 16px; color: var(--muted); line-height: 1.45; }
+.modal-in { width: 100%; margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; }
+.modal-btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* custom piece sets */
+.set-pc-wrap { position: relative; }
+.set-pc-wrap .set-pc-card { width: 100%; }
+.set-pc-del { position: absolute; top: 6px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 22px; text-align: center; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.set-pc-wrap:hover .set-pc-del { opacity: 1; }
+.set-pc-card.add { border-style: dashed; }
+.set-pc-plus { font-size: 34px; color: var(--muted); line-height: 52px; margin: 0 auto; }
+
+/* interface transparency over a background picture: panels, sidebar and cards follow --ui-a (Settings > Interface) */
+body.has-bg {
+  --panel: rgb(38 36 33 / var(--ui-a, 1)); --panel-2: rgb(31 30 28 / var(--ui-a, 1)); --raise: rgb(60 57 54 / var(--ui-a, 1));
+}
+body.has-bg .side { background: rgb(38 36 33 / var(--ui-a, 1)); }
+body.has-bg .navi.on { background: rgb(29 28 26 / var(--ui-a, 1)); }
+body.has-bg .hrow:hover { background: rgb(43 41 38 / var(--ui-a, 1)); }
+body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }

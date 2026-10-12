@@ -135,6 +135,9 @@ LEVELS = [
 ]
 
 
+_tl = threading.local()                       # per thread: is this thread doing background work (a review)?
+
+
 class _Shared:
     """The one Stockfish process, shared by live analysis, the bot and reviews. Every engine call takes the lock for its own
     duration only, so a long review does not block the board: requests interleave position by position.
@@ -145,6 +148,8 @@ class _Shared:
     HANG_SECS = 100
 
     def __init__(self, engine, launch=None):
+        self._waiting = 0                    # interactive calls (board, bot) waiting for the engine: background work lets them go first
+        self._wlock = threading.Lock()
         self._e = engine
         self._launch = launch
         self._lock = threading.RLock()
@@ -189,16 +194,28 @@ class _Shared:
             return attr
 
         def locked(*a, **k):
+            bg = getattr(_tl, "bg", False)
             for attempt in range(3):
-                with self._lock:
-                    gen = self._gen
-                    self._busy = time.time()
-                    try:
-                        return getattr(self._e, name)(*a, **k)
-                    except chess.engine.EngineTerminatedError:
-                        pass                 # the process died or was killed: restart it below and try again
-                    finally:
-                        self._busy = 0.0
+                if bg:
+                    while self._waiting:     # a move or live analysis is waiting: let it through before starting the next review position
+                        time.sleep(0.02)
+                else:
+                    with self._wlock:
+                        self._waiting += 1
+                try:
+                    with self._lock:
+                        gen = self._gen
+                        self._busy = time.time()
+                        try:
+                            return getattr(self._e, name)(*a, **k)
+                        except chess.engine.EngineTerminatedError:
+                            pass             # the process died or was killed: restart it below and try again
+                        finally:
+                            self._busy = 0.0
+                finally:
+                    if not bg:
+                        with self._wlock:
+                            self._waiting -= 1
                 self.revive(gen)
             raise RuntimeError("Stockfish keeps stopping")
         return locked
@@ -303,6 +320,7 @@ def load_played():
 
 
 def review_job(jid, p):
+    _tl.bg = True
     depth = review_depth()
     job = JOBS[jid]
     try:
@@ -328,6 +346,8 @@ def review_job(jid, p):
                 node.set_clock(float(clocks[i]))
 
         def progress(i, n):
+            if job.get("cancel"):
+                raise JobCancelled()
             job["progress"] = [i, n]
 
         with REVIEW.lock:
@@ -364,7 +384,12 @@ RUNNING = {}            # game id -> job id, so pressing Review twice reuses the
 NO_MOVES = "No moves were played in this game, so there is nothing to review."
 
 
+class JobCancelled(Exception):
+    pass
+
+
 def cc_review_job(jid, gid):
+    _tl.bg = True                          # reviews give way to the board, the bot and live analysis
     depth = review_depth()
     job = JOBS[jid]
     try:
@@ -381,6 +406,8 @@ def cc_review_job(jid, gid):
         t_start = time.time()
 
         def progress(i, n):
+            if job.get("cancel"):
+                raise JobCancelled()
             job["progress"] = [i, n]
             if i and i % 20 == 0:
                 log("review %s: %d/%d plies after %.0fs" % (gid, i, n, time.time() - t_start))
@@ -405,6 +432,9 @@ def cc_review_job(jid, gid):
         STORE.save_review(gid, res, {"source": "chesscom"})
         log("review %s done in %.0fs" % (gid, time.time() - t_start))
         job.update(done=True, gameId=gid)
+    except JobCancelled:
+        log("review %s cancelled by the user" % gid)
+        job.update(done=True, cancelled=True)
     except Exception as e:
         log("review %s FAILED: %r" % (gid, e))
         job.update(done=True, error=str(e))
@@ -523,6 +553,92 @@ def history(refresh=False):
             "pulled": len(STORE.pulled(user))}
 
 
+PIECE_NAMES = [c + p for c in "wb" for p in "KQRBNP"]
+MAX_PIECE_FILE = 1_500_000
+
+
+def _set_ext(path):
+    """'svg' or 'png' when the folder holds all twelve pieces in one of those formats, else None."""
+    try:
+        files = set(os.listdir(path))
+    except OSError:
+        return None
+    for ext in ("svg", "png"):
+        if all(n + "." + ext in files for n in PIECE_NAMES):
+            return ext
+    return None
+
+
+def list_piece_sets():
+    ext, custom = {}, []
+    for root in PIECE_ROOTS:
+        if not os.path.isdir(root):
+            continue
+        for entry in sorted(os.listdir(root)):
+            p = os.path.join(root, entry)
+            if os.path.isdir(p) and re.fullmatch(r"[a-z0-9-]+", entry) and entry not in ext:
+                e = _set_ext(p)
+                if e:
+                    ext[entry] = e
+                    if os.path.exists(os.path.join(p, ".custom")):
+                        custom.append(entry)
+    return {"sets": sorted(ext), "ext": ext, "custom": sorted(custom)}
+
+
+def save_piece_set(name, files):
+    """Store a piece set the user made: twelve images wK wQ wR wB wN wP bK bQ bR bB bN bP, all .svg or all .png."""
+    import base64
+    slug = re.sub(r"[^a-z0-9-]+", "-", str(name).strip().lower()).strip("-")[:24]
+    if len(slug) < 2:
+        raise ValueError("Give the set a name (letters and numbers).")
+    if slug == "classic":
+        raise ValueError("That name is taken.")
+    for root in PIECE_ROOTS:                                    # never replace a built-in set
+        if os.path.isdir(os.path.join(root, slug)) and not os.path.exists(os.path.join(root, slug, ".custom")):
+            raise ValueError("A built-in set already uses that name; pick another.")
+    exts = {str(k).rsplit(".", 1)[-1].lower() for k in files}
+    if len(exts) != 1 or not exts <= {"svg", "png"}:
+        raise ValueError("Use twelve .svg files or twelve .png files, not a mix.")
+    ext = exts.pop()
+    data = {}
+    for key, b64 in files.items():
+        m = re.fullmatch(r"([wb])([kqrbnp])\.(svg|png)", str(key).lower())
+        if not m:
+            raise ValueError("Unknown file name: %s" % key)
+        raw = base64.b64decode(str(b64).split(",")[-1], validate=False)
+        if len(raw) > MAX_PIECE_FILE:
+            raise ValueError("%s is too big (max 1.5 MB)." % key)
+        if ext == "png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("%s is not a PNG image." % key)
+        if ext == "svg" and b"<svg" not in raw[:4096].lower() and b"<svg" not in raw.lower():
+            raise ValueError("%s is not an SVG image." % key)
+        data[m.group(1) + m.group(2).upper()] = raw
+    missing = [n for n in PIECE_NAMES if n not in data]
+    if missing:
+        raise ValueError("Missing: " + ", ".join(n + "." + ext for n in missing))
+    folder = os.path.join(PIECES_DIR, slug)
+    os.makedirs(folder, exist_ok=True)
+    for n, raw in data.items():
+        with open(os.path.join(folder, n + "." + ext), "wb") as f:
+            f.write(raw)
+    for old in os.listdir(folder):                              # replacing a set: drop files of the other format
+        if old.endswith(".svg" if ext == "png" else ".png"):
+            os.remove(os.path.join(folder, old))
+    open(os.path.join(folder, ".custom"), "w").write("custom piece set added in Multichess\n")
+    return dict(list_piece_sets(), saved=slug)
+
+
+def delete_piece_set(name):
+    slug = re.sub(r"[^a-z0-9-]+", "", str(name))
+    folder = os.path.join(PIECES_DIR, slug)
+    if not slug or not os.path.exists(os.path.join(folder, ".custom")):
+        raise ValueError("Only sets you added yourself can be removed.")
+    shutil.rmtree(folder)
+    return list_piece_sets()
+
+
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -628,25 +744,13 @@ class Handler(BaseHTTPRequestHandler):
             job = JOBS.get(jid)
             self.send_json(job if job else {"error": "unknown job"}, 200 if job else 404)
         elif path == "/api/pieces":
-            sets = set()
-            for root in PIECE_ROOTS:
-                if not os.path.isdir(root):
-                    continue
-                for entry in os.listdir(root):
-                    entry_path = os.path.join(root, entry)
-                    if os.path.isdir(entry_path) and re.fullmatch(r"[a-z0-9-]+", entry):
-                        try:
-                            if REQUIRED_PIECES.issubset(set(os.listdir(entry_path))):
-                                sets.add(entry)
-                        except OSError:
-                            pass
-            self.send_json({"sets": sorted(sets)})
+            self.send_json(list_piece_sets())
         elif path.startswith("/pieces/"):
-            m = re.fullmatch(r"^/pieces/([a-z0-9-]+)/([wb][KQRBNP]\.svg)$", path)
+            m = re.fullmatch(r"^/pieces/([a-z0-9-]+)/([wb][KQRBNP])\.(svg|png)$", path)
             if not m:
                 self.send_json({"error": "not found"}, 404)
                 return
-            set_name, file_name = m.group(1), m.group(2)
+            set_name, file_name = m.group(1), m.group(2) + "." + m.group(3)
             real_file_path = None
             for root in PIECE_ROOTS:                      # the user's own copy wins over the bundled one
                 candidate = os.path.realpath(os.path.join(root, set_name, file_name))
@@ -659,9 +763,11 @@ class Handler(BaseHTTPRequestHandler):
             with open(real_file_path, "rb") as f:
                 data = f.read()
             self.send_response(200)
-            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Type", "image/png" if file_name.endswith(".png") else "image/svg+xml")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "max-age=86400")
+            self.send_header("Cache-Control", "no-cache")       # a custom set can be replaced under the same name
+            # an uploaded SVG is only ever shown as an image; if someone opens its address directly, it still may not run anything
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
             self.end_headers()
             self.wfile.write(data)
         elif path == "/api/backgrounds":
@@ -700,6 +806,15 @@ class Handler(BaseHTTPRequestHandler):
             p = self.body()
             if self.path == "/api/analyse":
                 self.send_json(analyse(p["fen"], p.get("multipv", 3), p.get("ms", 400)))
+            elif self.path == "/api/pieces-upload":
+                self.send_json(save_piece_set(p.get("name", ""), p.get("files") or {}))
+            elif self.path == "/api/pieces-delete":
+                self.send_json(delete_piece_set(p.get("name", "")))
+            elif self.path == "/api/job-cancel":
+                job = JOBS.get(p.get("job", ""))
+                if job:
+                    job["cancel"] = True
+                self.send_json({"ok": True})
             elif self.path == "/api/update-install":
                 updater.start_install(quit_app)
                 self.send_json({"ok": True})
