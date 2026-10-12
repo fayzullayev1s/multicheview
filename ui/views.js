@@ -159,7 +159,7 @@ function thumbSVG(fen, flip) {
   return `<svg class="thumb" viewBox="0 0 8 8" shape-rendering="crispEdges">${s}</svg>`;
 }
 const TC_ICON = {
-  bullet: '<svg viewBox="0 0 24 24" fill="#e0b84f"><path d="M14 3 9 9l2 1-6 11 11-9-3-1 5-8z"/></svg>',
+  bullet: '<svg viewBox="0 0 24 24" fill="#eba43a"><g transform="rotate(32 12 12)"><path d="M12 1.2c-2.5 2.3-4.2 5.3-4.2 8.8v7.2h8.4V10c0-3.5-1.7-6.5-4.2-8.8z"/><path d="M7 18.4h10a1 1 0 0 1 1 1V21a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1z"/></g></svg>',
   blitz: '<svg viewBox="0 0 24 24" fill="#f5c443"><path d="M13 2 4 14h6l-2 8 9-12h-6z"/></svg>',
   rapid: '<svg viewBox="0 0 24 24" fill="#81b64c"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.4 3.5 2-1 1.7L11 13.4V7h2z"/></svg>',
   daily: '<svg viewBox="0 0 24 24" fill="#f0a243"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>',
