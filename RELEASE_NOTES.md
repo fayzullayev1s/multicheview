@@ -3,6 +3,8 @@
 - New: Game History updates by itself. A game you just finished on chess.com appears within a minute (and right when you come back to the app), no need to restart or log in again.
 - Faster reviews: the engine now uses more of your processor (up to 8 threads, 512 MB hash instead of up to 4 threads and 256 MB). On the same Mac a review is about 1.8x faster. Stockfish does not run on graphics cards (no CUDA/GPU support), so more CPU threads is the way to speed it up.
 - Right-click arrows are slimmer and softer, and start a little away from the piece instead of on top of it.
+- Fixed: a piece you drag with the mouse no longer runs away from the pointer.
+- Fixed: the "Analyzing the game" box and the "Downloading the update" message no longer flash while they update.
 
 ## Multichess 0.1.2
 
