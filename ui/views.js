@@ -156,7 +156,8 @@ function historyRow(g, i) {
   const p = (x, white) => `<div class="p"><span class="sq ${white ? "w" : "b"}"></span>${esc(x.name || "?")}${x.rating ? `<span class="rt">(${x.rating})</span>` : ""}</div>`;
   const score = (white) => (res === "D" ? "½" : (res === "W") === (white === g.myWhite) ? "1" : "0");
   let right;
-  if (g.reviewed) right = `<div class="accs acol"><span class="${g.myWhite ? "mine" : ""}">${g.accW != null ? g.accW.toFixed(1) : "–"}</span><span class="${!g.myWhite ? "mine" : ""}">${g.accB != null ? g.accB.toFixed(1) : "–"}</span></div>`;
+  if (g.plies === 0) right = `<div class="acol revbtn"><span class="muted" style="font-size:12px;white-space:nowrap">${t("hist.no_moves")}</span></div>`;
+  else if (g.reviewed) right = `<div class="accs acol"><span class="${g.myWhite ? "mine" : ""}">${g.accW != null ? g.accW.toFixed(1) : "–"}</span><span class="${!g.myWhite ? "mine" : ""}">${g.accB != null ? g.accB.toFixed(1) : "–"}</span></div>`;
   else if (g.reviewing) right = `<div class="acol revbtn"><button class="btn sm" disabled><span class="spinner" style="width:14px;height:14px;border-width:2px"></span></button></div>`;
   else right = `<div class="acol revbtn"><button class="btn sm" data-review="${esc(g.id)}">${t("hist.review")}</button></div>`;
   const favs = store.get("fav", {}), isFav = !!(g.id && favs[g.id]);
@@ -993,7 +994,8 @@ function renderPanel(full = true) {
   // pinned main action, like the big green button on review pages
   let cta = "";
   if (App.route === "game" && App.mode === "review" && R.g) {
-    if (R.g.unreviewed) cta = R.job ? "" : `<button class="btn green wide" data-act="do-review">★ ${t("hist.review")}</button>`;
+    if (!R.g.plies.length) cta = `<div class="muted" style="font-size:13px;text-align:center;padding:6px 4px">${t("review.no_moves")}</div>`;
+    else if (R.g.unreviewed) cta = R.job ? "" : `<button class="btn green wide" data-act="do-review">★ ${t("hist.review")}</button>`;
     else if (R.k === 0) cta = `<button class="btn green wide" data-act="start">${t("review.start")}</button>`;
   } else if (App.mode === "explore") cta = `<button class="btn green wide" data-act="explore-exit">${t("explore.back")}</button>`;
   else if (App.mode === "guess") cta = G.phase === "graded" && !G.busy ? `<button class="btn green wide" data-act="guess-continue">${t("review.next")} →</button>` : G.phase === "end" ? `<button class="btn green wide" data-act="guess-stop">${t("guess.back")}</button>` : "";

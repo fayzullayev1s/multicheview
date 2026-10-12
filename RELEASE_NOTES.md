@@ -1,3 +1,8 @@
+## Multichess 0.1.2
+
+- Fixed: games with no moves (for example a draw agreed before the first move on chess.com) made "Start Review" do nothing. They are now labelled "No moves" in Game History and the review panel explains why there is nothing to review.
+- Fixed: the macOS app showed version 0.0.0 in Finder's Get Info.
+
 ## Multichess 0.1.1
 
 - New: in-app updates. Multichess checks for a newer version when it starts and offers a one-click update (Settings → Data → Updates).

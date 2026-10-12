@@ -601,5 +601,7 @@
  "upd.restarting": "Restarting Multichess…",
  "upd.error": "Update failed: {e}",
  "upd.auto": "Check for updates automatically",
- "upd.auto_d": "On start, Multichess quietly looks for a newer version and tells you if there is one."
+ "upd.auto_d": "On start, Multichess quietly looks for a newer version and tells you if there is one.",
+ "hist.no_moves": "No moves",
+ "review.no_moves": "No moves were played in this game (for example a draw agreed before the first move), so there is nothing to review."
 }

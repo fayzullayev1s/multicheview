@@ -293,6 +293,9 @@ def review_job(jid, p):
 RUNNING = {}            # game id -> job id, so pressing Review twice reuses the same job
 
 
+NO_MOVES = "No moves were played in this game, so there is nothing to review."
+
+
 def cc_review_job(jid, gid):
     depth = review_depth()
     job = JOBS[jid]
@@ -302,7 +305,9 @@ def cc_review_job(jid, gid):
             raise ValueError("Set your chess.com username first.")
         raw = STORE.find_game(user, gid)
         game = chess.pgn.read_game(io.StringIO(raw["pgn"]))
-        total = sum(1 for _ in game.mainline_moves())
+        total = sum(1 for _ in game.mainline_moves()) if game else 0
+        if total == 0:
+            raise ValueError(NO_MOVES)                 # e.g. a draw agreed before the first move: nothing to analyse
         job["progress"] = [0, total]
 
         def progress(i, n):
@@ -696,6 +701,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/review-game":
                 gid = p.get("id", "")
                 if STORE.has_review(gid):
+                    old = STORE.load_review(gid)
+                    if old is not None and not old.get("plies"):          # an empty review saved by an earlier version
+                        raise ValueError(NO_MOVES)
                     self.send_json({"cached": True, "gameId": gid})
                 elif gid in RUNNING:
                     self.send_json({"job": RUNNING[gid]})
