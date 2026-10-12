@@ -12,3 +12,4 @@ played.json
 build_app/
 dist/
 *.spec.bak
+multichess.log*

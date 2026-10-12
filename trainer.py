@@ -47,7 +47,21 @@ def user_dir():
     return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "multichess")
 
 
-APPDIR = user_dir() if FROZEN else HERE                      # writable
+APPDIR = user_dir() if FROZEN else HERE
+LOG_FILE = os.path.join(APPDIR, "multichess.log")
+
+
+def log(msg):
+    """A small diagnostic log (engine restarts, slow positions, review start/end). Kept under 1 MB; see APPDIR/multichess.log."""
+    try:
+        os.makedirs(APPDIR, exist_ok=True)
+        if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > 1_000_000:
+            os.replace(LOG_FILE, LOG_FILE + ".old")
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+                      # writable
 PLAYED = os.path.join(APPDIR, "played.json")
 PIECES_DIR = os.path.join(APPDIR, "pieces")                 # sets the user adds (and, when run from source, the downloaded ones)
 BUNDLED_PIECES_DIR = os.path.join(HERE, "pieces")           # sets shipped inside the packaged app
@@ -154,6 +168,7 @@ class _Shared:
             if gen != self._gen or not self._launch:
                 return
             old = self._e
+            log("engine restart (hang or crash) - killing the old Stockfish process")
             try:
                 old.transport.kill()
             except Exception:
@@ -362,12 +377,17 @@ def cc_review_job(jid, gid):
         if total == 0:
             raise ValueError(NO_MOVES)                 # e.g. a draw agreed before the first move: nothing to analyse
         job["progress"] = [0, total]
+        log("review %s start: %d plies, depth %s, threads %s" % (gid, total, depth, os.cpu_count()))
+        t_start = time.time()
 
         def progress(i, n):
             job["progress"] = [i, n]
+            if i and i % 20 == 0:
+                log("review %s: %d/%d plies after %.0fs" % (gid, i, n, time.time() - t_start))
 
         with REVIEW.lock:
-            res = AG.analyze_game(game, user.lower(), REVIEW.e, depth, progress=progress, multipv=2)
+            res = AG.analyze_game(game, user.lower(), REVIEW.e, depth, progress=progress, multipv=2,
+                                  on_slow=lambda ply, secs, fen: log("review %s: position hit the time cap, ply %d took %.1fs: %s" % (gid, ply, secs, fen)))
             if res is None:
                 raise ValueError("This game isn't one of yours.")
             job.update(progress=[total, total], stage="mistakes")
@@ -383,8 +403,10 @@ def cc_review_job(jid, gid):
         res["bookPlies"] = book
         res.update(id=gid, source="chesscom", meta=meta, depth=depth)
         STORE.save_review(gid, res, {"source": "chesscom"})
+        log("review %s done in %.0fs" % (gid, time.time() - t_start))
         job.update(done=True, gameId=gid)
     except Exception as e:
+        log("review %s FAILED: %r" % (gid, e))
         job.update(done=True, error=str(e))
     finally:
         RUNNING.pop(gid, None)

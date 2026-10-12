@@ -8,6 +8,7 @@ writes review.html (+ review.json) next to this script
 """
 import argparse
 import json
+import time
 import os
 import sys
 
@@ -36,20 +37,28 @@ def pov_cp(score, color):
 
 # ---------------------------------------------------------------- full analysis
 
-def analyze_game(game, username, engine, depth, progress=None, multipv=1):
+def analyze_game(game, username, engine, depth, progress=None, multipv=1, on_slow=None):
     white = game.headers.get("White", "").lower()
     black = game.headers.get("Black", "").lower()
     if username not in (white, black):
         return None
     me = chess.WHITE if white == username else chess.BLACK
 
-    limit = chess.engine.Limit(depth=depth, time=30)      # depth is the aim; 30 s is only a safety cap for a freak position
     board = game.board()
-    # multipv=2 also records the second-best line, which the page uses to spot "Great" (only-move) finds
-    look = lambda b: engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
-    multis = [look(board)]
     steps = []
+    # Depth is the aim, but one stubborn position (or a slow computer) must not drag a review out for an hour: every position also gets
+    # a time budget that shrinks as the game gets longer (10 s for a short game, 2 s once it passes 150 plies). A fast machine reaches
+    # the depth long before the budget; a slow one simply stops a little shallower.
     total = sum(1 for _ in game.mainline_moves())
+    limit = chess.engine.Limit(depth=depth, time=max(2.0, min(10.0, 300.0 / max(1, total))))
+    # multipv=2 also records the second-best line, which the page uses to spot "Great" (only-move) finds
+    def look(b):
+        t0 = time.time()
+        r = engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
+        if on_slow and time.time() - t0 >= limit.time - 0.3:
+            on_slow(len(steps), time.time() - t0, b.fen())          # this position used up its whole time budget (stopped before reaching the depth)
+        return r
+    multis = [look(board)]
     for node in game.mainline():
         if progress:
             progress(len(steps), total)
@@ -125,7 +134,7 @@ def play_line(board, moves, limit=8):
 def enrich_ply(engine, depth, ply, me):
     board = chess.Board(ply["fen"])
     played = chess.Move.from_uci(ply["uci"])
-    limit = chess.engine.Limit(depth=depth, time=30)      # depth is the aim; 30 s is only a safety cap for a freak position
+    limit = chess.engine.Limit(depth=depth, time=8)       # depth is the aim; the time cap keeps a freak position from stalling the puzzle pass
 
     multi = engine.analyse(board, limit, multipv=4)
     top = multi[0]
