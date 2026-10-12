@@ -29,8 +29,8 @@ into training. Nothing to install besides the app itself: the engine is inside.
 |---|---|---|
 | Windows | `Multichess-Setup-<version>.exe` | Windows 10 / 11, 64-bit |
 | macOS | `Multichess-<version>.dmg` | A recent macOS on Apple Silicon (M1 or newer) |
-| Linux (64-bit Intel/AMD) | `Multichess-<version>-x86_64.AppImage` | Any recent distribution |
-| Linux (ARM64) | `Multichess-<version>-aarch64.AppImage` | Any recent distribution |
+| Linux (ARM64) | `Multichess-<version>-aarch64.AppImage` | A recent distribution on a 64-bit ARM computer |
+| Linux (64-bit Intel/AMD) | `Multichess-<version>-x86_64.AppImage` | coming soon |
 
 Get them from the [latest release](../../releases/latest).
 

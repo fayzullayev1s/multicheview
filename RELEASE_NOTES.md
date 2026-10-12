@@ -2,6 +2,8 @@
 
 - Fixed: games with no moves (for example a draw agreed before the first move on chess.com) made "Start Review" do nothing. They are now labelled "No moves" in Game History and the review panel explains why there is nothing to review.
 - Fixed: the macOS app showed version 0.0.0 in Finder's Get Info.
+- New: Linux AppImage (ARM64). It opens Multichess in your web browser and updates itself like the other platforms.
+- The page scrollbar is hidden on Game History and Settings (scrolling still works).
 
 ## Multichess 0.1.1
 
