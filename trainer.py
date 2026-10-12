@@ -466,6 +466,12 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def do_HEAD(self):
+        # Linux's gio/xdg-open probes a web address with HEAD before opening the browser; answer it so the page opens
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/", "/review.html"):
