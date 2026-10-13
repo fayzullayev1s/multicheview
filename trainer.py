@@ -132,7 +132,12 @@ LEVELS = [
     {"name": "Level 7", "elo": "about 1700", "uci_elo": 1700},
     {"name": "Level 8", "elo": "about 2000", "uci_elo": 2000},
     {"name": "Level 9", "elo": "about 2400", "uci_elo": 2400},
-    {"name": "Level 10", "elo": "full strength", "full": True},
+    {"name": "Level 10", "elo": "about 2600", "uci_elo": 2600},
+    {"name": "Level 11", "elo": "about 2800", "uci_elo": 2800},
+    {"name": "Level 12", "elo": "about 3000", "uci_elo": 3000},
+    {"name": "Level 13", "elo": "about 3190 (top of the scale)", "uci_elo": 3190},
+    {"name": "Level 14", "elo": "full strength", "full": True, "time": 0.6},
+    {"name": "Level 15", "elo": "maximum (3 s a move)", "full": True, "time": 3.0},
 ]
 
 
@@ -311,7 +316,7 @@ def bot_move(fen, level):
             res = BOT.e.play(board, chess.engine.Limit(time=0.3),
                              options={"UCI_LimitStrength": True, "UCI_Elo": L["uci_elo"]})
         else:
-            res = BOT.e.play(board, chess.engine.Limit(time=0.6), options={"UCI_LimitStrength": False})
+            res = BOT.e.play(board, chess.engine.Limit(time=L.get("time", 0.6)), options={"UCI_LimitStrength": False})
     return res.move.uci() if res.move else None
 
 
@@ -781,7 +786,7 @@ class Handler(BaseHTTPRequestHandler):
                     stem, ext = os.path.splitext(entry)
                     if ext in (".jpg", ".svg") and not stem.endswith("-t") and re.fullmatch(r"[a-z0-9-]+", stem):
                         scenes.add(stem)
-            self.send_json({"scenes": sorted(scenes)})
+            self.send_json({"scenes": sorted(scenes), "custom": os.path.exists(os.path.join(STORE.root, "background.jpg"))})
         elif path.startswith("/backgrounds/"):
             m = re.fullmatch(r"^/backgrounds/([a-z0-9-]+)\.(svg|jpg)$", path)
             if not m:
@@ -894,6 +899,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Send a JPEG under 9 MB.")
                 with open(os.path.join(STORE.root, "background.jpg"), "wb") as f:
                     f.write(base64.b64decode(b64))
+                self.send_json({"ok": True})
+            elif self.path == "/api/background-delete":
+                bg = os.path.join(STORE.root, "background.jpg")
+                if os.path.exists(bg):
+                    os.remove(bg)
                 self.send_json({"ok": True})
             elif self.path == "/api/pull":
                 user = STORE.config().get("username")

@@ -1,5 +1,7 @@
 // ================================================================== play vs Stockfish, with live move feedback
 const TCS = { none: null, "1+0": [60, 0], "3+2": [180, 2], "5+0": [300, 0], "10+0": [600, 0], "15+10": [900, 10], "30+0": [1800, 0] };
+// Levels 10-13 were added between the old 9 and "full strength": a saved old level 10 meant full strength, which is now level 14
+if (!store.get("playLevelV2", false)) { if (store.get("playLevel", 3) >= 10) store.set("playLevel", 14); store.set("playLevelV2", true); }
 const PL = { state: "setup", color: store.get("playColor", "white"), level: store.get("playLevel", 3), tc: store.get("playTc", "10+0"),
   pos: null, moves: [], keys: [], evals: [], myWhite: true, flipView: false, premove: null, clock: null, inc: 0, last: 0, timer: null,
   thinking: false, result: null, reason: null, job: null, submitted: false, reviewGameId: null, gen: 0 };

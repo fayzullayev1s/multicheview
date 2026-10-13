@@ -1,3 +1,9 @@
+## Multichess 0.1.5
+
+- Long games now review on slow or busy computers too (fixed the engine call that timed out after 10 s).
+- The Best button stays on for every move; thicker move-time bars; smaller symbols; a bullet icon for bullet games.
+- Bot levels up to 3190 and a maximum level; you can remove your own background picture.
+
 ## Multichess 0.1.4
 
 - Long games review fast: every position has a time budget, and the engine restarts itself if it hangs.

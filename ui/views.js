@@ -10,7 +10,10 @@ function askModal({ title, text, input, buttons }) {
   return new Promise((resolve) => {
     const host = document.createElement("div"); host.className = "modal-back";
     host.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ""}${input ? `<input class="modal-in" type="text" maxlength="24" placeholder="${esc(input)}">` : ""}<div class="modal-btns">${buttons.map((b, i) => `<button class="btn${b.green ? " green" : ""}" data-i="${i}">${esc(b.label)}</button>`).join("")}</div></div>`;
-    const done = (v) => { host.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); };
+    const done = (v) => {
+      document.removeEventListener("keydown", onKey, true); resolve(v);
+      host.classList.add("out"); setTimeout(() => host.remove(), 170);           // fade and sink away instead of vanishing
+    };
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(buttons[0].value); } };
     host.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { const val = buttons[+b.dataset.i].value; done(input ? { value: val, text: host.querySelector(".modal-in").value } : val); } });
     document.addEventListener("keydown", onKey, true);
@@ -400,7 +403,7 @@ function settingsSwatchesHTML() {
     `<button class="bgsw${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" title="${t("bg." + k)}" style="background:${css || "var(--bg)"}"></button>`
   ).join("");
   if (Settings.bgVer) {
-    h += `<button class="bgsw${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" title="${t("bg.custom")}" style="background:url(/api/background?v=${Settings.bgVer}) center/cover no-repeat"></button>`;
+    h += `<span class="bgsw-wrap"><button class="bgsw${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" title="${t("bg.custom")}" style="background:url(/api/background?v=${Settings.bgVer}) center/cover no-repeat"></button><span class="bgsw-del" data-bg-del="1" role="button" title="${esc(t("bg.delete"))}">✕</span></span>`;
   }
   h += `<label class="bgsw bgsw-upload" title="${t("bg.upload")}" aria-label="${t("bg.upload")}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="#bdbbb7" stroke-width="2.5" fill="none" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><input type="file" accept="image/*" id="bgFile" hidden></label>`;
   return h;
@@ -412,6 +415,7 @@ function settingsScenesHTML() {
     if (API.on) {
       api("/api/backgrounds").then((res) => {
         cachedScenes = (res && res.scenes) || [];
+        if (res && res.custom && !Settings.bgVer) { Settings.bgVer = 1; store.set("settings", Settings); }        // a picture saved earlier (e.g. before a reinstall) shows up again
         if (App.route === "settings") renderSettingsRight();
       }).catch(() => {});
     }
@@ -1002,6 +1006,15 @@ function addCustomPieces() {
   };
   inp.click();
 }
+async function deleteCustomBackground() {
+  const v = await askModal({ title: t("bg.delete_q"), text: "", buttons: [{ label: t("cancel"), value: "no", green: true }, { label: t("bg.delete"), value: "yes" }] });
+  if (v !== "yes") return;
+  try {
+    await api("/api/background-delete", {});
+    Settings.bgVer = 0; if (Settings.bg === "custom") Settings.bg = "none";
+    applySettings(); renderSettingsRight(); toast(t("bg.deleted"));
+  } catch (er) { toast(esc(er.message)); }
+}
 async function deleteCustomPieces(name) {
   const v = await askModal({ title: t("pc.delete_q", { n: name }), text: "", buttons: [{ label: t("cancel"), value: "no", green: true }, { label: t("pc.delete"), value: "yes" }] });
   if (v !== "yes") return;
@@ -1146,6 +1159,7 @@ document.addEventListener("click", async (e) => {
     renderSettingsRight(true);
     return;
   }
+  if (e.target.closest("[data-bg-del]")) { e.stopPropagation(); deleteCustomBackground(); return; }
   const pdel = e.target.closest("[data-pieces-del]");
   if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
   if (e.target.closest("[data-pieces-add]")) { addCustomPieces(); return; }
@@ -1191,7 +1205,7 @@ document.addEventListener("click", async (e) => {
     renderPanel(false);
   }
   else if (a === "best") {
-    R.showBest = !R.showBest;
+    R.showBest = !R.showBest; Settings.showBest = R.showBest; store.set("settings", Settings);
     showReview(null);
   }
   else if (a === "fav") {

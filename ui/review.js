@@ -1,6 +1,6 @@
 // ================================================================== game screen: viewer, Review job, summary, move-by-move
 const App = { route: "history", mode: "review" };
-const R = { g: null, k: 0, flip: null, auto: null, job: null, explain: null, showBest: false };
+const R = { g: null, k: 0, flip: null, auto: null, job: null, explain: null, showBest: !!Settings.showBest };      // showBest: the Best button stays on until pressed again
 const X = { on: false, baseK: 0, line: [], i: 0 };
 const G = { score: 0, max: 0, n: 0, best: 0, matched: 0, phase: null, guess: null, cls: null, busy: false };
 const P = { queue: [], qi: 0, z: null, tries: 0, done: false, hint: false, view: null, source: "practice", requeued: new Set(), wrong: null,
@@ -44,7 +44,7 @@ async function loadReview(id) {
   return (LIB.reviews[id] = prepareGame(r));
 }
 async function openGame(id, k = 0) {
-  stopAuto(); X.on = false; R.job = null; R.showBest = false;
+  stopAuto(); X.on = false; R.job = null;
   const sum = LIB.history && LIB.history.games.find((x) => x.id === id);
   try {
     if (sum && !sum.reviewed && !LIB.reviews[id]) R.g = await api("/api/game?id=" + encodeURIComponent(id));
@@ -107,13 +107,9 @@ function showReview(mot, snd) {
       const tint = "tint:" + CLS[last.cls].color; hl[last.uci.slice(0, 2)] = [tint]; hl[last.uci.slice(2, 4)] = [tint];
       bdg = badge(last.cls, last.uci.slice(2, 4));
       if (last.cls === "brilliant" && mot) burst = { sq: last.uci.slice(2, 4), color: CLS.brilliant.color };
-      let bestMove = last.best;
-      if (R.showBest && last.uci === bestMove) {
-        const prevFen = gameFen(g, R.k - 1), live = Live.cache.get(prevFen);
-        if (live && live.lines && live.lines[1] && live.lines[1].pv && live.lines[1].pv[0]) {
-          bestMove = live.lines[1].pv[0];
-        }
-      }
+      // With the Best button on, every move that was not the engine's choice gets the better move drawn (nothing for best moves);
+      // with it off, the usual rule applies (arrows only for weaker moves, if arrows are enabled).
+      const bestMove = last.best;
       if (bestMove && bestMove !== last.uci && (R.showBest || (Settings.arrows && !GOOD.has(last.cls)))) {
         arrows.push({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), color: "#3a8fc7", op: 0.8 });
       }
@@ -133,13 +129,12 @@ function onLive(fen) {
   if (App.mode === "explore") { exploreEval(); const c = exploreCls(); if (c && X.i) Board.setBadge(badge(c, X.line[X.i - 1].uci.slice(2, 4))); renderPanel(false); }
 }
 function stepReview(d) {
-  R.showBest = false;
   const g = R.g, N = g.plies.length;
   if (d > 0 && R.k < N) { const p = g.plies[R.k]; R.k++; showReview(plyMotion(p), plySound(p)); if (p.cls === "brilliant") setTimeout(() => Sound.play("brilliant"), 140); if (R.k === N) setTimeout(() => Sound.play("end"), 180); }
   else if (d < 0 && R.k > 0) { const p = g.plies[R.k - 1]; R.k--; showReview(plyMotion(p, true), "move"); }
   else stopAuto();
 }
-function jumpReview(k) { stopAuto(); R.showBest = false; R.k = k; showReview(null, k > 0 ? "move" : null); }
+function jumpReview(k) { stopAuto(); R.k = k; showReview(null, k > 0 ? "move" : null); }
 function toggleAuto() {
   if (R.auto) { stopAuto(); return; }
   if (App.mode !== "review" || !R.g) return;
@@ -166,9 +161,8 @@ function fmtPlyTime(s) {
 }
 function plyTimeHTML(time, isWhite, maxTime) {
   if (time == null) return '<div class="mtime-line"></div>';
-  const barW = maxTime > 0 ? Math.max(3, Math.min(40, Math.round(Math.sqrt(time / maxTime) * 40))) : 3;
-  const col = isWhite ? "#e6e6e6" : "#7a7977";
-  return `<div class="mtime-line"><span class="mtime-bar" style="width:${barW}px;background:${col}"></span><span class="mtime-num">${fmtPlyTime(time)}</span></div>`;
+  const barW = maxTime > 0 ? Math.max(5, Math.min(46, Math.round(Math.sqrt(time / maxTime) * 46))) : 5;
+  return `<div class="mtime-line"><span class="mtime-bar ${isWhite ? "w" : "b"}" style="width:${barW}px"></span><span class="mtime-num">${fmtPlyTime(time)}</span></div>`;
 }
 function moveList(g, curK) {
   const times = (Settings.moveTimes !== false && typeof moveTimes === "function") ? moveTimes(g) : null;
@@ -244,9 +238,9 @@ function reviewPanel() {
   const z = puzzleById[pzId(g, R.k - 1)], st = P0(gameFen(g, R.k)).status();
   const chip = st && st.reason === "checkmate" ? `<span class="chip ${st.result === "1-0" ? "w" : "b"}">${st.result}</span>` : evChip(p.evA);
   const showExplain = R.explain !== null ? R.explain : BAD.has(p.cls);
-  const bestLine = (R.showBest && p.bestSan) ? `<p class="best-line">${t("review.best_was", { san: "<b>" + esc(p.bestSan) + "</b>" })}</p>` : "";
+  const bestLine = (R.showBest && p.bestSan && p.best !== p.uci) ? `<p class="best-line">${t("review.best_was", { san: "<b>" + esc(p.bestSan) + "</b>" })}</p>` : "";
   const card = `<div class="rcard"><div class="head">${ic(p.cls)}<span class="t">${who}<b>${esc(p.san)}</b> ${t("review.is")} ${clsVerdict(p.cls)}</span>${chip}</div><div class="cbody">${showExplain ? body : ""}${bestLine}</div></div>`;
-  const noBest = !p.best || p.uci === p.best;
+  const noBest = false;                      // the button is a switch for all moves, so it is always available
   const btnRow = `<div class="rcard-actions">` +
     `<button class="rcard-btn${showExplain ? " on" : ""}" data-act="explain" title="${t("review.explain")}"><svg viewBox="0 0 24 24"><path d="M9 21h6v-2H9v2zm3-19C7.48 2 4 5.48 4 10c0 2.76 1.38 5.2 3.5 6.67V18c0 .55.45 1 1 1h7c.55 0 1-.45 1-1v-1.33c2.12-1.47 3.5-3.91 3.5-6.67 0-4.52-3.48-8-8-8zm2.85 13.1-.85.6V17h-4v-1.3l-.85-.6A5.99 5.99 0 0 1 6 10c0-3.31 2.69-6 6-6s6 2.69 6 6c0 1.93-.92 3.65-2.15 4.7z"/></svg><span>${t("review.explain")}</span></button>` +
     `<button class="rcard-btn${R.showBest ? " on" : ""}" data-act="best" title="${t("review.best_btn")}"${noBest ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.3 14.5L12 14.4l-3.3 2.1.8-3.8-2.9-2.6 3.9-.4 1.5-3.6 1.5 3.6 3.9.4-2.9 2.6.8 3.8z"/></svg><span>${t("review.best_btn")}</span></button>` +
