@@ -214,7 +214,7 @@ class _Shared:
                         self._busy = time.time()
                         try:
                             return getattr(self._e, name)(*a, **k)
-                        except (chess.engine.EngineTerminatedError, TimeoutError, asyncio.TimeoutError):
+                        except (chess.engine.EngineError, OSError, TimeoutError, asyncio.TimeoutError):
                             pass             # the process died, was killed or stopped answering: restart it below and try again
                         finally:
                             self._busy = 0.0
@@ -272,6 +272,21 @@ class Engine:
 LIVE = BOT = REVIEW = None
 JOBS = {}
 PLAYED_LOCK = threading.Lock()
+REVIEW_QUEUE = threading.Lock()
+
+
+class JobCancelled(Exception):
+    pass
+
+
+def prune_jobs(keep=12):
+    if len(JOBS) <= keep:
+        return
+    for jid, job in list(JOBS.items()):
+        if len(JOBS) <= keep:
+            break
+        if job.get("done"):
+            del JOBS[jid]
 
 
 def white_score(score):
@@ -309,12 +324,16 @@ def bot_move(fen, level):
             me = board.turn
             cands = [(info["pv"][0], max(-2000, min(2000, info["score"].pov(me).score(mate_score=10000))))
                      for info in infos if info.get("pv")]
+            if not cands:
+                return random.choice(legal).uci()
             best = max(s for _, s in cands)
             weights = [math.exp((s - best) / L["temp"]) for _, s in cands]
             return random.choices([m for m, _ in cands], weights=weights)[0].uci()
         if "uci_elo" in L:
-            res = BOT.e.play(board, chess.engine.Limit(time=0.3),
-                             options={"UCI_LimitStrength": True, "UCI_Elo": L["uci_elo"]})
+            uci_elo = L["uci_elo"]
+            bot_time = 0.3 if uci_elo < 2400 else 0.6 if uci_elo < 2800 else 1.0 if uci_elo < 3100 else 1.5
+            res = BOT.e.play(board, chess.engine.Limit(time=bot_time),
+                             options={"UCI_LimitStrength": True, "UCI_Elo": uci_elo})
         else:
             res = BOT.e.play(board, chess.engine.Limit(time=L.get("time", 0.6)), options={"UCI_LimitStrength": False})
     return res.move.uci() if res.move else None
@@ -354,16 +373,25 @@ def review_job(jid, p):
             if i < len(clocks) and clocks[i] is not None:
                 node.set_clock(float(clocks[i]))
 
-        def progress(i, n):
+        job["stage"] = "queued"
+        with REVIEW_QUEUE:
+            job["stage"] = "moves"
             if job.get("cancel"):
                 raise JobCancelled()
-            job["progress"] = [i, n]
 
-        with REVIEW.lock:
-            res = AG.analyze_game(game, p["me"].lower(), REVIEW.e, depth, progress=progress)
-            job["progress"] = [len(p["moves"]), len(p["moves"])]
-            job["stage"] = "mistakes"
-            AG.enrich({"games": [res]}, REVIEW.e, depth)
+            def check_cancel():
+                if job.get("cancel"):
+                    raise JobCancelled()
+
+            def progress(i, n):
+                check_cancel()
+                job["progress"] = [i, n]
+
+            with REVIEW.lock:
+                res = AG.analyze_game(game, p["me"].lower(), REVIEW.e, depth, progress=progress)
+                job["progress"] = [len(p["moves"]), len(p["moves"])]
+                job["stage"] = "mistakes"
+                AG.enrich({"games": [res]}, REVIEW.e, depth, check=check_cancel)
         res["source"] = "played"
         res["id"] = "pl-" + jid
         res["level"] = p.get("level")
@@ -383,6 +411,8 @@ def review_job(jid, p):
         res["meta"] = summary
         STORE.save_review(res["id"], res, {"source": "played", "summary": summary})
         job.update(done=True, game=res, gameId=res["id"])
+    except JobCancelled:
+        job.update(done=True, cancelled=True)
     except Exception as e:  # report to the page instead of dying silently
         job.update(done=True, error=str(e) or type(e).__name__)
 
@@ -391,10 +421,6 @@ RUNNING = {}            # game id -> job id, so pressing Review twice reuses the
 
 
 NO_MOVES = "No moves were played in this game, so there is nothing to review."
-
-
-class JobCancelled(Exception):
-    pass
 
 
 def cc_review_job(jid, gid):
@@ -411,23 +437,31 @@ def cc_review_job(jid, gid):
         if total == 0:
             raise ValueError(NO_MOVES)                 # e.g. a draw agreed before the first move: nothing to analyse
         job["progress"] = [0, total]
-        log("review %s start: %d plies, depth %s, threads %s" % (gid, total, depth, os.cpu_count()))
-        t_start = time.time()
-
-        def progress(i, n):
+        job["stage"] = "queued"
+        with REVIEW_QUEUE:
+            job["stage"] = "moves"
             if job.get("cancel"):
                 raise JobCancelled()
-            job["progress"] = [i, n]
-            if i and i % 20 == 0:
-                log("review %s: %d/%d plies after %.0fs" % (gid, i, n, time.time() - t_start))
+            log("review %s start: %d plies, depth %s, threads %s" % (gid, total, depth, os.cpu_count()))
+            t_start = time.time()
 
-        with REVIEW.lock:
-            res = AG.analyze_game(game, user.lower(), REVIEW.e, depth, progress=progress, multipv=2,
-                                  on_slow=lambda ply, secs, fen: log("review %s: position hit the time cap, ply %d took %.1fs: %s" % (gid, ply, secs, fen)))
-            if res is None:
-                raise ValueError("This game isn't one of yours.")
-            job.update(progress=[total, total], stage="mistakes")
-            AG.enrich({"games": [res]}, REVIEW.e, depth)
+            def check_cancel():
+                if job.get("cancel"):
+                    raise JobCancelled()
+
+            def progress(i, n):
+                check_cancel()
+                job["progress"] = [i, n]
+                if i and i % 20 == 0:
+                    log("review %s: %d/%d plies after %.0fs" % (gid, i, n, time.time() - t_start))
+
+            with REVIEW.lock:
+                res = AG.analyze_game(game, user.lower(), REVIEW.e, depth, progress=progress, multipv=2,
+                                      on_slow=lambda ply, secs, fen: log("review %s: position hit the time cap, ply %d took %.1fs: %s" % (gid, ply, secs, fen)))
+                if res is None:
+                    raise ValueError("This game isn't one of yours.")
+                job.update(progress=[total, total], stage="mistakes")
+                AG.enrich({"games": [res]}, REVIEW.e, depth, check=check_cancel)
         meta = chesscom.summarize(raw, user, {})
         ucis = [p["uci"] for p in res.get("plies", []) if p.get("uci")]
         try:
@@ -825,6 +859,8 @@ class Handler(BaseHTTPRequestHandler):
                     job["cancel"] = True
                 self.send_json({"ok": True})
             elif self.path == "/api/update-install":
+                if any(not j.get("done") for j in JOBS.values()):
+                    raise ValueError("A game review is still running. Wait for it to finish or cancel it, then update.")
                 updater.start_install(quit_app)
                 self.send_json({"ok": True})
             elif self.path == "/api/bot":
@@ -921,12 +957,14 @@ class Handler(BaseHTTPRequestHandler):
                 elif gid in RUNNING:
                     self.send_json({"job": RUNNING[gid]})
                 else:
+                    prune_jobs()
                     jid = uuid.uuid4().hex[:12]
                     JOBS[jid] = {"id": jid, "done": False, "progress": [0, 0], "stage": "moves", "gameId": gid}
                     RUNNING[gid] = jid
                     threading.Thread(target=cc_review_job, args=(jid, gid), daemon=True).start()
                     self.send_json({"job": jid})
             elif self.path == "/api/review":
+                prune_jobs()
                 jid = uuid.uuid4().hex[:12]
                 JOBS[jid] = {"id": jid, "done": False, "progress": [0, len(p.get("moves", []))], "stage": "moves"}
                 threading.Thread(target=review_job, args=(jid, p), daemon=True).start()
@@ -958,6 +996,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 400)
 
 
+def engine_threads(cores):
+    """Leave enough CPU for the system: 1-3 threads on small machines, up to 8 on large ones."""
+    return max(1, cores - 1) if cores <= 4 else min(8, cores - 2)
+
+
 def serve(port, data_dir, engine_path=None, offline=False):
     """Start everything (store, one Stockfish, HTTP server on 127.0.0.1) and return the server; the caller runs serve_forever()."""
     global LIVE, BOT, REVIEW, STORE
@@ -967,7 +1010,7 @@ def serve(port, data_dir, engine_path=None, offline=False):
     STORE.clean_cache()                 # month downloads older than a week are only a cache
     configure_explorer()
     cores = os.cpu_count() or 4
-    LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), max(2, min(8, cores - 2)), 512)     # one process for everything
+    LIVE = BOT = REVIEW = Engine(engine_path or default_engine(), engine_threads(cores), 512)     # one process for everything
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 

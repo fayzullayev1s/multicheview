@@ -52,15 +52,15 @@ def analyze_game(game, username, engine, depth, progress=None, multipv=1, on_slo
     total = sum(1 for _ in game.mainline_moves())
     limit = chess.engine.Limit(depth=depth, time=max(2.0, min(10.0, 300.0 / max(1, total))))
     # multipv=2 also records the second-best line, which the page uses to spot "Great" (only-move) finds
-    def look(b):
+    def look(b, lim=limit):
         t0 = time.time()
         try:
-            r = engine.analyse(b, limit, multipv=multipv) if multipv > 1 else [engine.analyse(b, limit)]
+            r = engine.analyse(b, lim, multipv=multipv) if multipv > 1 else [engine.analyse(b, lim)]
         except Exception:
             # the engine failed even after restarting: take a quick, shallow look at this position rather than losing the whole review
             quick = chess.engine.Limit(depth=8, time=1.5)
             r = engine.analyse(b, quick, multipv=multipv) if multipv > 1 else [engine.analyse(b, quick)]
-        if on_slow and time.time() - t0 >= limit.time - 0.3:
+        if on_slow and time.time() - t0 >= lim.time - 0.3:
             on_slow(len(steps), time.time() - t0, b.fen())          # this position used up its whole time budget (stopped before reaching the depth)
         return r
     multis = [look(board)]
@@ -71,7 +71,10 @@ def analyze_game(game, username, engine, depth, progress=None, multipv=1, on_slo
         steps.append({"fen": board.fen(), "turn": board.turn, "number": board.fullmove_number,
                       "san": board.san(move), "uci": move.uci(), "move": move, "clock": node.clock()})
         board.push(move)
-        multis.append(look(board) if not board.is_game_over() else [engine.analyse(board, limit)])
+        steps[-1]["after_over"] = board.is_game_over()
+        # Win probability is saturated beyond ~900 cp so deeper search changes nothing.
+        cur_limit = chess.engine.Limit(depth=min(depth, 12), time=min(limit.time, 1.0)) if abs(cp(multis[-1][0]["score"])) >= 900 else limit
+        multis.append(look(board, cur_limit) if not board.is_game_over() else [engine.analyse(board, cur_limit)])
     infos = [m[0] for m in multis]
 
     plies = []
@@ -89,11 +92,13 @@ def analyze_game(game, username, engine, depth, progress=None, multipv=1, on_slo
             sign = 1 if s["turn"] == chess.WHITE else -1
             before, after = cp(infos[i]["score"]), cp(infos[i + 1]["score"])
             loss = 0 if s["move"] == best_move else max(0, sign * (before - after))
+        after_info = infos[i + 1] if i + 1 < len(infos) else None
+        after_data = {"score": after_info["score"], "pv": list(after_info.get("pv") or [])[:8]} if (not s.get("after_over") and after_info and "score" in after_info) else None
         plies.append({"fen": s["fen"], "n": s["number"], "w": s["turn"] == chess.WHITE,
                       "san": s["san"], "uci": s["uci"], "ev": cp(infos[i]["score"]),
                       "best": best_move.uci() if best_move else None,
                       "bestSan": pv_san[0] if pv_san else None, "pv": pv_san,
-                      "loss": loss, "mine": mine, "clk": s["clock"]})
+                      "loss": loss, "mine": mine, "clk": s["clock"], "_after": after_data})
         if len(multis[i]) > 1 and multis[i][1].get("pv"):
             plies[-1]["ev2"] = cp(multis[i][1]["score"])
 
@@ -156,7 +161,12 @@ def enrich_ply(engine, depth, ply, me):
 
     after = board.copy()
     after.push(played)
-    ref = engine.analyse(after, limit) if not after.is_game_over() else None
+    if after.is_game_over():
+        ref = None
+    elif ply.get("_after") is not None:
+        ref = {"score": ply["_after"]["score"], "pv": list(ply["_after"].get("pv") or [])}
+    else:
+        ref = engine.analyse(after, limit)
     ref_score = pov_cp(ref["score"], me) if ref else 0
     # deeper/multipv look says the game move was fine after all -> not a fair puzzle
     valid = played.uci() not in alts and (top_score - ref_score) >= PUZZLE_MIN_LOSS * 0.8
@@ -313,18 +323,27 @@ def _explain(ply, pz, me):
     return "positional", "pos_generic", {"best": best_san, "a": a, "b": b, "san": san}
 
 
-def enrich(data, engine, depth):
+def enrich(data, engine, depth, check=None):
     total = sum(1 for g in data["games"] for p in g["plies"]
                 if p["mine"] and p["loss"] is not None and p["loss"] >= PUZZLE_MIN_LOSS and p["best"])
     done = 0
-    for g in data["games"]:
-        me = chess.WHITE if g["myWhite"] else chess.BLACK
-        for p in g["plies"]:
-            if p["mine"] and p["loss"] is not None and p["loss"] >= PUZZLE_MIN_LOSS and p["best"]:
-                p["pz"] = enrich_ply(engine, depth, p, me)
-                done += 1
-                if done % 10 == 0 or done == total:
-                    print(f"enriched {done}/{total} mistake positions", flush=True)
+    try:
+        for g in data["games"]:
+            me = chess.WHITE if g["myWhite"] else chess.BLACK
+            for p in g["plies"]:
+                if p["mine"] and p["loss"] is not None and p["loss"] >= PUZZLE_MIN_LOSS and p["best"]:
+                    if check:
+                        check()
+                    p["pz"] = enrich_ply(engine, depth, p, me)
+                    done += 1
+                    if done % 10 == 0 or done == total:
+                        print(f"enriched {done}/{total} mistake positions", flush=True)
+            for p in g["plies"]:
+                p.pop("_after", None)
+    finally:
+        for g in data.get("games", []):
+            for p in g.get("plies", []):
+                p.pop("_after", None)
 
 
 # ---------------------------------------------------------------- main
