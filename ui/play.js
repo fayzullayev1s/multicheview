@@ -169,6 +169,16 @@ function liveFbHTML() {
   if (!last.cls) return `<div class="livefb" id="livefb"><span class="spinner" style="width:16px;height:16px;border-width:2px"></span><span class="t">${t("play.judging", { san: "<b>" + esc(last.san) + "</b>" })}</span></div>`;
   return `<div class="livefb" id="livefb">${ic(last.cls)}<span class="t">${mine ? "" : t("review.opp_prefix")}<b>${esc(last.san)}</b> ${t("review.is")} ${clsVerdict(last.cls)}</span>${ev ? evChip(ev.cp, ev.mate) : ""}</div>`;
 }
+// Settings > Interface > Show post-game feedback: the coach's short recap of your moves once the game is over
+function postGameHTML() {
+  const mine = PL.moves.filter((m) => m.w === PL.myWhite && m.cls);
+  if (!mine.length) return "";
+  const n = (c) => mine.filter((m) => c.includes(m.cls)).length;
+  const groups = [["brilliant", ["brilliant"]], ["great", ["great"]], ["best", ["best", "excellent", "good", "book"]], ["inaccuracy", ["inaccuracy"]], ["mistake", ["mistake"]], ["blunder", ["blunder", "miss"]]];
+  const chips = groups.map(([k, c]) => [k, n(c)]).filter(([, v]) => v).map(([k, v]) => `<span class="pg-chip">${ic(k, true)}<b>${v}</b> ${t("pg." + k)}</span>`).join("");
+  const bad = n(["mistake", "blunder", "miss"]);
+  return `<div class="pg"><div class="pg-h">${t("pg.title")}</div><div class="pg-chips">${chips}</div><p>${t(bad ? "pg.tip_bad" : "pg.tip_good")}</p></div>`;
+}
 function playMovesHTML() {
   let h = '<div class="moves" id="playMoves">';
   for (let i = 0; i < PL.moves.length; i += 2) {
@@ -199,6 +209,7 @@ function playPanel() {
     const r = PL.result, meWon = r !== "1/2-1/2" && (r === "1-0") === PL.myWhite;
     h += coach(`<div class="head"><span class="t"><b>${t(r === "1/2-1/2" ? "res.draw" : meWon ? "res.won" : "res.lost")}</b> ${t("end." + PL.reason)}</span></div><p>${t("play.over_sub", { n: Math.ceil(PL.moves.length / 2), bot: esc(botName()) })}</p>`);
     h += liveFbHTML();
+    if (Settings.postGame !== false) h += postGameHTML();
     if (PL.job) { const [i, n] = PL.job.progress; h += `<div class="prog"><div class="big"><span>${PL.job.stage === "mistakes" ? t("job.mistakes") : t("job.moves", { i, n })}</span></div><div class="pbar"><i style="width:${n ? (100 * i) / n : 0}%"></i></div></div>`; }
     h += `<div class="actions"><button class="btn" data-act="rematch">${t("play.rematch")}</button><button class="btn" data-act="newgame">${t("play.newgame")}</button></div>`;
   }

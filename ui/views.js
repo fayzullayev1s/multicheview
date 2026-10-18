@@ -2,7 +2,7 @@
 function go(path, replace) { const h = "#/" + path; if (location.hash !== h) { replace ? history.replaceState(null, "", h) : history.pushState(null, "", h); } }
 function showView(id) { ["vWelcome", "vPage", "vBoard"].forEach((v) => $(v).classList.toggle("on", v === id)); }
 function markNav(route) {
-  const isPz = ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(route);
+  const isPz = ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(route) && !document.querySelector(`#side .navi-pin[data-route="${route}"]`);   // a pinned mode lights up on its own
   document.querySelectorAll(".navi").forEach((b) => b.classList.toggle("on", (isPz && (b.dataset.route === "puzzles" || b.dataset.route === "practice")) || b.dataset.route === route || (route === "game" && b.dataset.route === "history")));
 }
 // ---- a small question box: askModal({ title, text, input, buttons: [{ label, value, green }] }) -> the chosen value (or { value, text })
@@ -410,6 +410,14 @@ function dataRowHTML(kind, label, desc) {
 </div>`;
 }
 
+function featuresHTML() {
+  const ex = figSan({ san: "Nf3", w: true });
+  return `<div class="set-group"><div class="set-subheading">${t("if.features")}</div>
+    ${togRow("showStreaks", t("if.streaks"), t("if.streaks_d"))}
+    ${togRow("postGame", t("if.postgame"), t("if.postgame_d"))}
+    ${togRow("pieceIcons", t("if.icons"), `${t("if.icons_d")} <span class="if-ex">1. e4 e5 2. ${ex}</span>`)}
+  </div>`;
+}
 function getSearchableItems() {
   return [
     { cat: "board", id: "coords", label: t("set.coords"), desc: t("set.coords_d"), html: () => togRow("coords", t("set.coords"), t("set.coords_d")) },
@@ -442,6 +450,10 @@ function getSearchableItems() {
 
     { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
     { cat: "board", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.background")}</div>${apBackgroundHTML()}</div>` },
+    { cat: "interface", id: "dark_mode", label: t("if.dark"), desc: t("if.dark_d"), html: () => togRow("darkMode", t("if.dark"), t("if.dark_d")) },
+    { cat: "interface", id: "ratings", label: t("if.ratings"), desc: t("if.ratings_d"), html: () => togRow("showRatings", t("if.ratings"), t("if.ratings_d")) },
+    { cat: "interface", id: "features", label: t("if.features"), desc: t("if.streaks") + " " + t("if.postgame") + " " + t("if.icons"), html: () => featuresHTML() },
+    { cat: "interface", id: "sidebar", label: t("sb.title"), desc: t("sb.desc"), html: () => sidebarSectionHTML() },
     { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`) },
     { cat: "board", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
     { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
@@ -509,11 +521,13 @@ function renderSettingsRight(resetScroll = false) {
   } else if (setTab === "interface") {
     body = `<div class="set-group">
       ${ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`)}
+      ${togRow("darkMode", t("if.dark"), t("if.dark_d"))}
+      ${togRow("showRatings", t("if.ratings"), t("if.ratings_d"))}
+      ${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`)}
+      ${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}
     </div>
-    <div class="set-group">
-      <div style="margin-top:14px">${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`)}</div>
-      <div style="margin-top:14px">${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}</div>
-    </div>`;
+    ${featuresHTML()}
+    ${sidebarSectionHTML()}`;
   } else if (setTab === "account") {
     body = settingsAccountsHTML();
   } else if (setTab === "data") {
@@ -1103,7 +1117,7 @@ document.addEventListener("click", async (e) => {
     renderSettingsRight(true);
     return;
   }
-  if (App.route === "settings" && apClick(e)) return;
+  if (App.route === "settings" && (apClick(e) || sbClick(e))) return;
   if (e.target.closest("[data-bg-del]")) { e.stopPropagation(); deleteCustomBackground(); return; }
   const pdel = e.target.closest("[data-pieces-del]");
   if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
@@ -1122,7 +1136,7 @@ document.addEventListener("click", async (e) => {
     handleResetClick(rst);
     return;
   }
-  const lg = e.target.closest("#page [data-lang]"); if (lg) { Settings.lang = lg.dataset.lang; applySettings(); applyI18n(); renderSettings(); return; }
+  const lg = e.target.closest("#page [data-lang]"); if (lg) { Settings.lang = lg.dataset.lang; applySettings(); applyI18n(); applySidebar(); renderSettings(); return; }
   const st = e.target.closest("[data-set-theme]"); if (st) { Settings.theme = st.dataset.setTheme; applySettings(); Board.refresh(); renderSettingsRight(); return; }
   const dp = e.target.closest("[data-depth]");
   if (dp) { api("/api/config", { depth: +dp.dataset.depth }).then((c) => { LIB.config = c; renderSettingsRight(); toast(t("set.depth_saved", { d: c.depth })); }).catch((er) => toast(esc(er.message))); return; }
@@ -1251,7 +1265,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
 });
 document.addEventListener("change", (e) => {
-  if (App.route === "settings" && apChange(e)) return;
+  if (App.route === "settings" && (apChange(e) || sbChange(e))) return;
   const d = e.target.dataset || {};
   if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; renderHistory(); return; }
   if (d.f) { P.filter[d.f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; buildQueue(); startPuzzle(P.queue[0] || null, "practice"); return; }
@@ -1321,7 +1335,7 @@ let rsz = null; window.addEventListener("resize", () => { clearTimeout(rsz); rsz
 
 // ================================================================== boot
 (async function boot() {
-  applySettings(); applyI18n(); drawSoundIcon(); Sound.init();
+  applySettings(); applyI18n(); applySidebar(); drawSoundIcon(); Sound.init();
   $("logoMark").style.backgroundImage = `url(${PIECES.N})`;
   await apiInit();
   validatePieceSet();

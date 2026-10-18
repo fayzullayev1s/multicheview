@@ -14,7 +14,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ================================================================== i18n
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
   liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true,
-  moveMethod: "both", resultAnim: true, celebration: "confetti", animLast: "normal", customBoard: null, presets: [] }, store.get("settings", {}));
+  moveMethod: "both", resultAnim: true, celebration: "confetti", animLast: "normal", customBoard: null, presets: [],
+  darkMode: true, showRatings: true, showStreaks: true, postGame: true, pieceIcons: true, sidebar: null }, store.get("settings", {}));
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
 const PIECE_EXT = {};            // set name -> "svg" | "png" (custom sets may be PNG); filled from /api/pieces
 function pieceSrc(ch) {
@@ -141,6 +142,7 @@ function applySettings() {
   bg.style.background = key === "custom" ? `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key === "custom" ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
+  document.body.classList.toggle("light", Settings.darkMode === false);
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
   document.body.style.setProperty("--ui-blur", (Settings.uiBlur ?? 6) + "px");
   store.set("settings", Settings);

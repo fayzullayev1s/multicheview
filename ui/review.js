@@ -148,8 +148,9 @@ function keyMoment(dir) {
   else { for (let i = R.k - 2; i >= 0; i--) if (isKey(g.plies[i])) return jumpReview(i + 1); }
   Sound.play("illegal", 0.5);
 }
-function figSan(p) {                            // figurine notation: piece icon + the rest of the SAN
+function figSan(p) {                            // figurine notation: piece icon + the rest of the SAN (Settings > Interface can turn it off)
   const ch = p.san[0];
+  if (Settings.pieceIcons === false) return esc(p.san);
   if ("KQRBN".includes(ch)) return `<span class="fig" style="background-image:url(${pieceSrc(p.w ? ch : ch.toLowerCase())})"></span>${esc(p.san.slice(1))}`;
   return esc(p.san);
 }

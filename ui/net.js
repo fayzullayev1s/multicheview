@@ -65,7 +65,7 @@ function clockAt(g, k, white) { let c = tcBase(g.timeControl); for (let i = 0; i
 const fmtClock = (s) => (s == null ? "" : s < 20 ? Math.floor(s / 60) + ":" + (Math.max(0, s) % 60).toFixed(1).padStart(4, "0") : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"));
 function plateHTML(x) {
   return `<div class="pav ${x.white ? "w" : "b"}" style="background-image:url(${pieceSrc(x.white ? "K" : "k")})"></div>` +
-    `<div class="pname">${esc(x.name)}${x.rating ? `<span class="acc">(${esc(x.rating)})</span>` : ""}${x.you ? `<span class="you">${t("you")}</span>` : ""}${x.acc != null ? `<span class="acc">${x.acc.toFixed(1)}%</span>` : ""}${x.thinking ? '<span class="think"><i></i><i></i><i></i></span>' : ""}</div>` +
+    `<div class="pname">${esc(x.name)}${x.rating && Settings.showRatings !== false ? `<span class="acc">(${esc(x.rating)})</span>` : ""}${x.you ? `<span class="you">${t("you")}</span>` : ""}${x.acc != null ? `<span class="acc">${x.acc.toFixed(1)}%</span>` : ""}${x.thinking ? '<span class="think"><i></i><i></i><i></i></span>' : ""}</div>` +
     `<div class="clock ${x.white ? "w" : "b"}${x.active ? " on" : ""}${x.clock != null && x.clock < 20 ? " low" : ""}">${fmtClock(x.clock)}</div>`;
 }
 function setPlates(top, bottom) { $("plateTop").innerHTML = plateHTML(top); $("plateBottom").innerHTML = plateHTML(bottom); }

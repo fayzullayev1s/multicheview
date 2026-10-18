@@ -224,10 +224,10 @@ function dailyHeaderHTML() {
         <span class="pz-daily-badge">${t("daily.today")}</span>
         <b>${dateFormatted}</b>
       </div>
-      <div class="pz-daily-streak">
+      ${Settings.showStreaks !== false ? `<div class="pz-daily-streak">
         <span class="pz-streak-flame">🔥</span>
         <b>${streakText}</b>
-      </div>
+      </div>` : ""}
     </div>
     ${isSolved ? `<div class="pz-daily-solved">
       <span class="daily-check-icon">✓</span>

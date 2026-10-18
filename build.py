@@ -6,8 +6,10 @@ import os
 
 import chess.svg
 
+from lightmode import light_css
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-JS_ORDER = ["core.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "appearance.js", "views.js"]
+JS_ORDER = ["core.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "appearance.js", "sidebar.js", "views.js"]
 
 
 def read(*p):
@@ -42,7 +44,8 @@ def main():
     js = "\n".join(read("ui", f) for f in JS_ORDER)
     js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(), ensure_ascii=False))
     html = read("ui", "shell.html")
-    html = html.replace("/*__CSS__*/", read("ui", "styles.css")).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
+    css = read("ui", "styles.css")
+    html = html.replace("/*__CSS__*/", css + light_css(css)).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
     html = html.replace("/*__JS__*/", js.replace("</script", "<\\/script"))
     with open(os.path.join(HERE, "review.html"), "w", encoding="utf-8") as f:
         f.write(html)
