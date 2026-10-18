@@ -744,5 +744,7 @@
  "pg.mistake": "mistakes",
  "pg.blunder": "blunders",
  "pg.tip_bad": "Open Game Review to see what was better at each mistake.",
- "pg.tip_good": "A clean game. Game Review shows where you could squeeze out even more."
+ "pg.tip_good": "A clean game. Game Review shows where you could squeeze out even more.",
+ "pc.guide": "How to make your own piece set (PDF guide)",
+ "pc.guide_opened": "The guide opened in your PDF viewer"
 }

@@ -361,13 +361,14 @@ function settingsPieceSetsHTML() {
     </button>${del}</div>`;
   }).join("");
   h += `<div class="set-pc-wrap"><button class="set-pc-card add" data-pieces-add="1"><div class="set-pc-prev"><span class="set-pc-plus">+</span></div><div class="set-pc-name">${t("pc.add")}</div></button></div>`;
-  h += `<div class="set-pieces-hint muted small" style="grid-column:1/-1">${t("pc.format")}</div>`;
+  h += `<div class="set-pieces-hint muted small" style="grid-column:1/-1">${t("pc.format")}<button class="pc-guide" data-pc-guide="1">${guideIcon()}${t("pc.guide")}</button></div>`;
   if (sets.length <= 1) {
     h += `<div class="set-pieces-hint muted small">${t("set.pieces_hint")}</div>`;
   }
   return h;
 }
 
+const guideIcon = () => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M8 7h8M8 11h6"/></svg>`;
 function settingsScenesHTML() {
   if (cachedScenes === null) {
     cachedScenes = [];
@@ -1122,6 +1123,7 @@ document.addEventListener("click", async (e) => {
   const pdel = e.target.closest("[data-pieces-del]");
   if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
   if (e.target.closest("[data-pieces-add]")) { addCustomPieces(); return; }
+  if (e.target.closest("[data-pc-guide]")) { api("/api/piece-guide", { lang: Settings.lang }).then(() => toast(t("pc.guide_opened"))).catch((er) => toast(esc(er.message))); return; }
   const sp = e.target.closest("[data-set-pieces]");
   if (sp) {
     Settings.pieces = sp.dataset.setPieces;

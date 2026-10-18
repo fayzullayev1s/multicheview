@@ -15,6 +15,7 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -671,6 +672,26 @@ def save_piece_set(name, files):
     return dict(list_piece_sets(), saved=slug)
 
 
+def open_piece_guide(lang):
+    """Open the "make your own piece set" PDF in the language of the interface with the computer's own PDF viewer."""
+    code = {"uz": "UZ", "ru": "RU"}.get(str(lang), "EN")
+    for root in (os.path.join(HERE, "guides"), os.path.join(HERE, "docs")):      # packaged app / running from source
+        path = os.path.join(root, f"Multichess-Piece-Set-Guide-{code}.pdf")
+        if os.path.isfile(path):
+            break
+    else:
+        raise ValueError("The guide is missing from this installation.")
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    elif sys.platform.startswith("win"):
+        os.startfile(path)                                     # noqa: the default PDF app (Edge if nothing else)
+    else:
+        env = dict(os.environ)                                 # the bundled libraries must not leak into the viewer
+        env["LD_LIBRARY_PATH"] = env.get("LD_LIBRARY_PATH_ORIG", "")
+        subprocess.Popen(["xdg-open", path], env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"ok": True}
+
+
 def delete_piece_set(name):
     slug = re.sub(r"[^a-z0-9-]+", "", str(name))
     folder = os.path.join(PIECES_DIR, slug)
@@ -853,6 +874,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(save_piece_set(p.get("name", ""), p.get("files") or {}))
             elif self.path == "/api/pieces-delete":
                 self.send_json(delete_piece_set(p.get("name", "")))
+            elif self.path == "/api/piece-guide":
+                self.send_json(open_piece_guide(p.get("lang", "en")))
             elif self.path == "/api/job-cancel":
                 job = JOBS.get(p.get("job", ""))
                 if job:

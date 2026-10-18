@@ -292,7 +292,7 @@ body.side-mini .side .lbl, body.side-mini .side .logo span, body.side-mini .side
   .side { inset: auto 0 0 0; width: 100%; height: 58px; flex-direction: row; }
   .side .logo, .side .me, .side .grow1 { display: none; }
   .navi { flex-direction: column; gap: 2px; font-size: 10.5px; padding: 6px 2px; justify-content: center; text-align: center; }
-  .navi .lbl { display: block !important; }
+  .navi .lbl { display: block !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* long labels (e.g. Uzbek) end in … instead of spilling into the next item */
   .main { margin-bottom: 64px; }
 }
 
@@ -2524,3 +2524,7 @@ body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }
 .pg-chip b { color: var(--text); }
 .pg p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .navi[hidden], #moreFlyout[hidden] { display: none !important; }   /* .navi sets display: flex, which would otherwise beat [hidden] */
+/* link to the bundled "make your own piece set" PDF, under the piece-set grid */
+.pc-guide { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--green-hi); font: inherit; font-weight: 700; cursor: pointer; }
+.pc-guide:hover { text-decoration: underline; }
+.set-pieces-hint .pc-guide { display: flex; }

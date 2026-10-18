@@ -45,6 +45,7 @@ def main():
            "--add-data", f"{os.path.join(HERE, 'openings')}{sep}openings",
            "--add-data", f"{os.path.join(HERE, 'i18n')}{sep}i18n",
            "--add-data", f"{os.path.join(HERE, 'pieces')}{sep}pieces",
+           *[x for code in ("EN", "UZ", "RU") for x in ("--add-data", f"{os.path.join(HERE, 'docs', f'Multichess-Piece-Set-Guide-{code}.pdf')}{sep}guides")],
            "--add-data", f"{eng_dir}{sep}engine",
            "--collect-submodules", "webview",
            "--hidden-import", "chess.engine", "--hidden-import", "chess.pgn", "--hidden-import", "chess.svg"]

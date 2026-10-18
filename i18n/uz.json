@@ -743,5 +743,7 @@
  "pg.mistake": "xato",
  "pg.blunder": "qo‘pol xato",
  "pg.tip_bad": "Har bir xatoda nima yaxshiroq bo‘lganini ko‘rish uchun o‘yin tahlilini oching.",
- "pg.tip_good": "Toza o‘yin. O‘yin tahlili yana nimani yaxshilash mumkinligini ko‘rsatadi."
+ "pg.tip_good": "Toza o‘yin. O‘yin tahlili yana nimani yaxshilash mumkinligini ko‘rsatadi.",
+ "pc.guide": "O‘z dona to‘plamingizni qanday yasash (PDF qo‘llanma)",
+ "pc.guide_opened": "Qo‘llanma PDF ko‘ruvchida ochildi"
 }
