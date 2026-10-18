@@ -1,3 +1,9 @@
+## Multichess 0.1.6
+
+- Board & Pieces has Boards, Pieces, Background and Presets tabs with a live preview, 39 piece sets, your own board colours and smooth switching.
+- New board effects: drag or click moves, win celebrations, game-result animations and six piece-animation styles.
+- Light mode, a sidebar you can arrange, and a coach's recap after games against bots.
+
 ## Multichess 0.1.5
 
 - Long games review faster and no longer stall on slow or busy computers; only one review runs at a time.
