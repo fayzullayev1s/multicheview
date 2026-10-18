@@ -108,7 +108,10 @@ const THEMES_BOARD = {
   rust: ["#a9a9a9", "#a8622e", "rust"], sandstone: ["#dccaa6", "#a5885a", "sandstone"], dark_marble: ["#5a5a5a", "#2b2b2b", "marble"],
   light_wood: ["#f0dcb8", "#c39a5f", "wood"], cherry: ["#e7b98f", "#8e3b20", "burled_wood"],
 };
-// the user's own two colours (Settings > Board & Pieces > Boards > Custom)
+// the user's own two colours (Settings > Board & Pieces > Boards > Custom); each may carry an alpha byte (#rrggbbaa)
+const hexRGB = (c) => /^#[0-9a-f]{8}$/i.test(c || "") ? c.slice(0, 7) : c;
+const hexAlpha = (c) => /^#[0-9a-f]{8}$/i.test(c || "") ? parseInt(c.slice(7), 16) / 255 : 1;
+const withAlpha = (c, a) => a >= 1 ? hexRGB(c) : hexRGB(c) + Math.round(Math.max(0, a) * 255).toString(16).padStart(2, "0");
 function themeDef(k) {
   if (k === "custom" && Settings.customBoard) return [Settings.customBoard.l, Settings.customBoard.d];
   return THEMES_BOARD[k] || THEMES_BOARD.green;
@@ -132,6 +135,7 @@ function applySettings() {
   const [l, d, texKey] = themeDef(Settings.theme);
   const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "none";
   b.style.setProperty("--sq-l", l); b.style.setProperty("--sq-d", d);
+  b.style.setProperty("--co-l", hexRGB(l)); b.style.setProperty("--co-d", hexRGB(d));     // coordinates stay solid on see-through squares
   b.style.setProperty("--sq-tex", tex);
   b.classList.toggle("nocoords", !Settings.coords);
   b.style.setProperty("--anim", (ANIM_MS[Settings.anim] ?? 190) + "ms");
@@ -154,7 +158,7 @@ function crossfadeBoard() {
   b.querySelectorAll(".xfade").forEach((n) => n.remove());
   const ov = document.createElement("div"), cs = getComputedStyle(b);
   ov.className = "xfade" + (b.classList.contains("blind") ? " blind" : "");
-  ["--sq-l", "--sq-d", "--sq-tex"].forEach((v) => ov.style.setProperty(v, b.style.getPropertyValue(v) || cs.getPropertyValue(v)));
+  ["--sq-l", "--sq-d", "--co-l", "--co-d", "--sq-tex"].forEach((v) => ov.style.setProperty(v, b.style.getPropertyValue(v) || cs.getPropertyValue(v)));
   [$("sqs"), $("pcs")].forEach((n) => { if (n) { const c = n.cloneNode(true); c.removeAttribute("id"); ov.appendChild(c); } });
   b.appendChild(ov);
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("out")));

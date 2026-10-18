@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; }
 .sq.cap::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--bs) * .009) rgba(0, 0, 0, .14); z-index: 3; }
 .co { position: absolute; font-weight: 700; font-size: calc(var(--bs) * .021); line-height: 1; pointer-events: none; }
 .co.rk { left: 4%; top: 4%; } .co.fl { right: 5%; bottom: 4%; }
-.sq.l .co { color: var(--sq-d); } .sq.d .co { color: var(--sq-l); }
+.sq.l .co { color: var(--co-d, var(--sq-d)); } .sq.d .co { color: var(--co-l, var(--sq-l)); }
 .board.nocoords .co { display: none; }
 .pcs { position: absolute; inset: 0; pointer-events: none; }
 .pc { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background-size: 100%; background-repeat: no-repeat;
@@ -2454,6 +2454,15 @@ body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }
 .ap-cb-row { display: flex; align-items: center; gap: 10px; }
 .ap-cb-color { width: 52px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; }
 .ap-cb-hex { width: 130px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 14px ui-monospace, Menlo, Consolas, monospace; }
+.ap-cb-alpha { display: flex; align-items: center; gap: 12px; }
+.ap-cb-alpha > span { font-size: 13px; color: var(--muted); font-weight: 700; flex: none; }
+.ap-cb-alpha b { width: 44px; text-align: right; font: 600 13px ui-monospace, Menlo, Consolas, monospace; flex: none; }
+.ap-alpha { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 14px; margin: 0; border-radius: 7px; cursor: pointer; outline: none;
+  background: linear-gradient(90deg, transparent, var(--a-col, #739552)), repeating-conic-gradient(#c9c9c9 0 25%, #f2f2f2 0 50%) 0 0 / 10px 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.ap-alpha::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid var(--green); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.ap-alpha::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--green); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.ap-alpha::-moz-range-track { background: transparent; }
 .ap-cb-pal { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
 .ap-cb-pal button { aspect-ratio: 1; border: 0; border-radius: 5px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); }
 .ap-ed-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }

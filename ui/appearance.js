@@ -10,17 +10,17 @@ const BOARD_ORDER = [
 const PRESETS = [
   { id: "classic", theme: "green", pieces: "classic", bg: "none" },
   { id: "tournament", theme: "tournament", pieces: "merida", bg: "charcoal" },
-  { id: "staunton", theme: "walnut", pieces: "staunty", bg: "scene:staunton" },
-  { id: "library", theme: "dark_wood", pieces: "leipzig", bg: "scene:library" },
-  { id: "newsprint", theme: "newspaper", pieces: "chess7", bg: "scene:newspaper" },
-  { id: "tiger", theme: "burled_wood", pieces: "fantasy", bg: "scene:tiger" },
+  { id: "staunton", theme: "walnut", pieces: "maestro", bg: "scene:staunton" },
+  { id: "library", theme: "dark_wood", pieces: "cooke", bg: "scene:library" },
+  { id: "newsprint", theme: "newspaper", pieces: "mpchess", bg: "scene:newspaper" },
+  { id: "tiger", theme: "burled_wood", pieces: "caliente", bg: "scene:tiger" },
   { id: "zen", theme: "walnut_grain", pieces: "kosal", bg: "scene:japanese-house" },
-  { id: "arctic", theme: "icy_sea", pieces: "companion", bg: "scene:icy-forest" },
-  { id: "aurora", theme: "night", pieces: "spatial", bg: "scene:aurora" },
+  { id: "arctic", theme: "icy_sea", pieces: "fresca", bg: "scene:icy-forest" },
+  { id: "aurora", theme: "night", pieces: "celtic", bg: "scene:aurora" },
   { id: "desert", theme: "sandstone", pieces: "cardinal", bg: "scene:dunes" },
   { id: "neon_city", theme: "neon", pieces: "pixel", bg: "scene:city-night" },
-  { id: "ocean", theme: "blue", pieces: "chessnut", bg: "scene:waves" },
-  { id: "sakura", theme: "rose", pieces: "tatiana", bg: "scene:cherry-rails" },
+  { id: "ocean", theme: "blue", pieces: "dubrovny", bg: "scene:waves" },
+  { id: "sakura", theme: "rose", pieces: "rhosgfx", bg: "scene:cherry-rails" },
   { id: "candy", theme: "bubblegum", pieces: "anarcandy", bg: "sunset" },
   { id: "pawns", theme: "dark", pieces: "alpha", bg: "scene:pawns" },
   { id: "blindfold", theme: "green", pieces: "blindfold", bg: "charcoal" },
@@ -47,6 +47,8 @@ function bgCss(k, thumb) {
   if (k.startsWith("scene:")) return `url(/backgrounds/${k.slice(6)}${thumb ? "-t" : ""}.jpg) center/cover no-repeat`;
   return BACKGROUNDS[k] || "var(--bg)";
 }
+// a see-through colour is drawn over a checkerboard so its opacity can be seen
+const swatchBg = (c) => hexAlpha(c) < 1 ? `linear-gradient(${c}, ${c}), repeating-conic-gradient(#c9c9c9 0 25%, #f2f2f2 0 50%) 0 0 / 10px 10px` : c;
 function boardColors(k) { return k === "custom" && apCB ? [apCB.l, apCB.d] : themeDef(k); }
 function sqStyle(k, dark) {
   const [l, d, tex] = boardColors(k);
@@ -65,7 +67,7 @@ function apPreviewHTML() {
   let sq = "";
   for (let r = 0; r < 3; r++) for (let f = 0; f < 3; f++) {
     const dark = (r + f) % 2 === 1, ch = layout[r][f];
-    sq += `<div class="ap-psq" style="${sqStyle(L.theme, dark)}">` + (f === 0 ? `<span class="ap-pco" style="color:${dark ? l : d}">${8 - r}</span>` : "") +
+    sq += `<div class="ap-psq" style="${sqStyle(L.theme, dark)}">` + (f === 0 ? `<span class="ap-pco" style="color:${hexRGB(dark ? l : d)}">${8 - r}</span>` : "") +
       (ch && L.pieces !== "blindfold" ? `<span class="ap-ppc" style="background-image:url(${pieceUrl(L.pieces, ch)})"></span>` : "") + "</div>";
   }
   const blind = L.pieces === "blindfold" ? `<div class="ap-blind">${eyeOffIcon()}<span>${t("ap.blindfold")}</span></div>` : "";
@@ -119,18 +121,19 @@ function apBoardsHTML() {
   let h = BOARD_ORDER.map(tile).join("");
   const cb = Settings.customBoard, on = Settings.theme === "custom";
   h += `<button class="ap-bt ap-bt-custom${on ? " on" : ""}" data-ap-cb="1" title="${esc(t("ap.cb.title"))}" aria-label="${esc(t("ap.cb.title"))}">` +
-    (cb ? [0, 1, 1, 0].map((dk) => `<i style="background:${dk ? cb.d : cb.l}"></i>`).join("") + `<span class="ap-bt-pen">✎</span>` : `<span class="ap-bt-plus">+</span>`) +
+    (cb ? [0, 1, 1, 0].map((dk) => `<i style="background:${swatchBg(dk ? cb.d : cb.l)}"></i>`).join("") + `<span class="ap-bt-pen">✎</span>` : `<span class="ap-bt-plus">+</span>`) +
     (on ? checkIcon() : "") + "</button>";
   return `<div class="ap-bgrid">${h}</div>`;
 }
 const checkIcon = () => `<span class="ap-check"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
 function apCustomBoardHTML() {
-  const cur = apCB[apCB.sel];
-  const sq = (k) => `<button class="ap-cb-sq${apCB.sel === k ? " on" : ""}" data-ap-cb-sq="${k}"><i style="background:${apCB[k]}"></i><span><b>${t("ap.cb." + (k === "l" ? "light" : "dark"))}</b><code>${apCB[k]}</code></span></button>`;
+  const cur = apCB[apCB.sel], pct = Math.round(hexAlpha(cur) * 100);
+  const sq = (k) => `<button class="ap-cb-sq${apCB.sel === k ? " on" : ""}" data-ap-cb-sq="${k}"><i style="background:${swatchBg(apCB[k])}"></i><span><b>${t("ap.cb." + (k === "l" ? "light" : "dark"))}</b><code>${apCB[k]}</code></span></button>`;
   return `<div class="ap-ed">
     <div class="ap-ed-top"><button class="ap-back" data-ap-cb-cancel="1" aria-label="${esc(t("cancel"))}">‹</button><b>${t("ap.cb.title")}</b></div>
     <div class="ap-cb-pick">${sq("l")}${sq("d")}</div>
-    <div class="ap-cb-row"><input type="color" class="ap-cb-color" data-ap-cb-color="1" value="${cur}"><input type="text" class="ap-cb-hex" data-ap-cb-hex="1" value="${cur}" maxlength="7" spellcheck="false" autocomplete="off"></div>
+    <div class="ap-cb-row"><input type="color" class="ap-cb-color" data-ap-cb-color="1" value="${hexRGB(cur)}"><input type="text" class="ap-cb-hex" data-ap-cb-hex="1" value="${cur}" maxlength="9" spellcheck="false" autocomplete="off"></div>
+    <div class="ap-cb-alpha"><span>${t("ap.cb.opacity")}</span><input type="range" class="ap-alpha" min="0" max="100" step="1" value="${pct}" data-ap-cb-alpha="1" style="--a-col:${hexRGB(cur)}" aria-label="${esc(t("ap.cb.opacity"))}"><b data-ap-cb-pct="1">${pct}%</b></div>
     <div class="ap-cb-pal">${CB_PALETTE.map((c) => `<button data-ap-cb-pal="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div>
     <div class="set-row-d">${t("ap.cb.hint")}</div>
     <div class="ap-ed-btns"><button class="btn" data-ap-cb-cancel="1">${t("cancel")}</button><button class="btn green" data-ap-cb-save="1">${t("ap.save")}</button></div>
@@ -192,7 +195,7 @@ function demoBoardHTML(cols, rows, pieces, cls) {
   let h = "";
   for (let r = 0; r < rows; r++) for (let f = 0; f < cols; f++) {
     const dark = (f + rows - 1 - r) % 2 === 0;                 // a1 is dark
-    h += `<i class="dsq" data-c="${f},${r}" style="${sqStyle(Settings.theme, dark)}">` + (f === 0 ? `<span class="ap-pco" style="color:${dark ? l : d}">${rows - r}</span>` : "") + "</i>";
+    h += `<i class="dsq" data-c="${f},${r}" style="${sqStyle(Settings.theme, dark)}">` + (f === 0 ? `<span class="ap-pco" style="color:${hexRGB(dark ? l : d)}">${rows - r}</span>` : "") + "</i>";
   }
   const pcs = pieces.map(([ch, f, r, id]) => `<b class="dpc" ${id ? `data-id="${id}"` : ""} style="width:${100 / cols}%;height:${100 / rows}%;transform:translate(${f * 100}%,${r * 100}%);background-image:url(${pieceSrc(ch)})"></b>`).join("");
   return `<div class="ap-demo ${cls}" style="grid-template-columns:repeat(${cols},1fr)">${h}${pcs}</div>`;
@@ -311,7 +314,7 @@ function apClick(e) {
   const cs = e.target.closest("[data-ap-cb-sq]");
   if (cs) { apCB.sel = cs.dataset.apCbSq; renderSettingsRight(); return true; }
   const pal = e.target.closest("[data-ap-cb-pal]");
-  if (pal) { apCB[apCB.sel] = pal.dataset.apCbPal; apSyncCB(true); return true; }
+  if (pal) { apCB[apCB.sel] = withAlpha(pal.dataset.apCbPal, hexAlpha(apCB[apCB.sel])); apSyncCB(true); return true; }
   if (e.target.closest("[data-ap-cb-cancel]")) { apCB = null; renderSettingsRight(); return true; }
   if (e.target.closest("[data-ap-cb-save]")) {
     Settings.customBoard = { l: apCB.l, d: apCB.d }; Settings.theme = "custom"; apCB = null;
@@ -361,17 +364,25 @@ function findPreset(key) {
   return allPresets().find((p) => (kind === "b") === !!p.builtin && p.id === id) || null;
 }
 function apSyncCB(fromPalette) {                          // custom-board colour changed: update the two swatches, inputs and preview in place
-  document.querySelectorAll("[data-ap-cb-sq]").forEach((b) => { const k = b.dataset.apCbSq; b.querySelector("i").style.background = apCB[k]; b.querySelector("code").textContent = apCB[k]; });
+  document.querySelectorAll("[data-ap-cb-sq]").forEach((b) => { const k = b.dataset.apCbSq; b.querySelector("i").style.background = swatchBg(apCB[k]); b.querySelector("code").textContent = apCB[k]; });
   const cur = apCB[apCB.sel], col = document.querySelector("[data-ap-cb-color]"), hex = document.querySelector("[data-ap-cb-hex]");
-  if (col) col.value = cur; if (hex && (fromPalette || document.activeElement !== hex)) hex.value = cur;
+  if (col) col.value = hexRGB(cur); if (hex && (fromPalette || document.activeElement !== hex)) hex.value = cur;
+  const al = document.querySelector("[data-ap-cb-alpha]"), pct = document.querySelector("[data-ap-cb-pct]"), a = Math.round(hexAlpha(cur) * 100);
+  if (al) { al.style.setProperty("--a-col", hexRGB(cur)); if (document.activeElement !== al) al.value = a; }
+  if (pct) pct.textContent = a + "%";
   apRefreshPreview();
 }
 function apInput(e) {
   const d = e.target.dataset || {};
-  if (d.apCbColor) { apCB[apCB.sel] = e.target.value; apSyncCB(false); return true; }
-  if (d.apCbHex) {
-    const v = e.target.value.trim(), m = v.match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
-    if (m) { let h = m[1]; if (h.length === 3) h = h.split("").map((c) => c + c).join(""); apCB[apCB.sel] = "#" + h.toLowerCase(); apSyncCB(false); }
+  if (d.apCbColor) { apCB[apCB.sel] = withAlpha(e.target.value, hexAlpha(apCB[apCB.sel])); apSyncCB(false); return true; }
+  if (d.apCbAlpha) { apCB[apCB.sel] = withAlpha(apCB[apCB.sel], +e.target.value / 100); apSyncCB(false); return true; }
+  if (d.apCbHex) {                                          // #rgb / #rrggbb keep the current opacity, #rgba / #rrggbbaa set it
+    const v = e.target.value.trim(), m = v.match(/^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (m) {
+      let h = m[1].toLowerCase(); if (h.length <= 4) h = h.split("").map((c) => c + c).join("");
+      apCB[apCB.sel] = h.length === 8 ? withAlpha("#" + h.slice(0, 6), parseInt(h.slice(6), 16) / 255) : withAlpha("#" + h, hexAlpha(apCB[apCB.sel]));
+      apSyncCB(false);
+    }
     return true;
   }
   if (d.apPeName) { apPE.name = e.target.value; return true; }

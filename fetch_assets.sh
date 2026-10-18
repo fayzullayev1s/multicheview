@@ -10,10 +10,8 @@ mkdir -p openings pieces
 done
 curl -fsSL -o pieces/COPYING.md "$RAW/lila/master/COPYING.md" || echo "licence list FAILED"
 # every set below has a free licence listed in pieces/COPYING.md (sets without a stated licence are left out)
-SETS="merida alpha chessnut spatial celtic caliente anarcandy mpchess kosal maestro
-  california cardinal chess7 companion cooke disguised dubrovny fantasy firi fresca gioco horsey icpieces
-  kiwen-suwi leipzig letter minimal-warmth papercut pirouetti pixel rhosgfx shahi-ivory-brown
-  shapes staunty tatiana totoy xkcd"
+SETS="merida alpha celtic caliente anarcandy mpchess kosal maestro
+  cardinal cooke dubrovny fresca pixel rhosgfx"
 for s in $SETS; do
   [ -f "pieces/$s/bP.svg" ] && { echo "pieces/$s present"; continue; }
   mkdir -p "pieces/$s"; ok=1
@@ -23,6 +21,4 @@ for s in $SETS; do
   done
   if [ $ok = 1 ]; then echo "pieces/$s ok"; else echo "pieces/$s skipped"; rm -rf "pieces/$s"; fi
 done
-# our own fixes of downloaded sets (e.g. single-tip Spatial bishop)
-[ -d pieces_overrides ] && cp -R pieces_overrides/. pieces/
 echo "ALL DONE"
