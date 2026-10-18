@@ -402,6 +402,7 @@ function settingsSwatchesHTML() {
   let h = Object.entries(BACKGROUNDS).map(([k, css]) =>
     `<button class="bgsw${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" title="${t("bg." + k)}" style="background:${css || "var(--bg)"}"></button>`
   ).join("");
+  h += settingsScenesHTML();
   if (Settings.bgVer) {
     h += `<span class="bgsw-wrap"><button class="bgsw${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" title="${t("bg.custom")}" style="background:url(/api/background?v=${Settings.bgVer}) center/cover no-repeat"></button><span class="bgsw-del" data-bg-del="1" role="button" title="${esc(t("bg.delete"))}">✕</span></span>`;
   }
@@ -425,10 +426,7 @@ function settingsScenesHTML() {
     const key = "scene:" + stem;
     const isSelected = (Settings.bg || "none") === key;
     const name = t("bg.scene." + stem);
-    return `<button class="scene-card${isSelected ? " on" : ""}" data-set-bg="${key}" title="${esc(name)}">
-      <span class="scene-thumb" style="background-image:url(/backgrounds/${stem}-t.jpg)"></span>
-      <span class="scene-name">${esc(name)}</span>
-    </button>`;
+    return `<button class="bgsw scene${isSelected ? " on" : ""}" data-set-bg="${key}" title="${esc(name)}" aria-label="${esc(name)}" style="background-image:url(/backgrounds/${stem}-t.jpg)"></button>`;
   }).join("");
 }
 
@@ -483,7 +481,8 @@ function getSearchableItems() {
     { cat: "sound", id: "sound_volume", label: t("set.sound_volume"), desc: "", html: () => ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`) },
 
     { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
-    { cat: "interface", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div><div class="swatches">${settingsSwatchesHTML()}</div><div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div><div class="scene-grid">${settingsScenesHTML()}</div></div>` },
+    { cat: "interface", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div><div class="swatches">${settingsSwatchesHTML()}</div></div>` },
+    { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`) },
     { cat: "interface", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
     { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
     ...(Settings.bg === "custom" ? [{ cat: "interface", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
@@ -566,8 +565,7 @@ function renderSettingsRight(resetScroll = false) {
     <div class="set-group">
       <div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div>
       <div class="swatches">${settingsSwatchesHTML()}</div>
-      <div class="set-subheading" style="margin-top:16px">${t("set.scenes")}</div>
-      <div class="scene-grid">${settingsScenesHTML()}</div>
+      <div style="margin-top:14px">${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`)}</div>
       <div style="margin-top:14px">${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}</div>
       <div style="margin-top:14px">${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}</div>
       ${Settings.bg === "custom" ? `<div style="margin-top:14px">${ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`)}</div>` : ""}
@@ -621,7 +619,7 @@ function handleResetClick(btn) {
       lang: I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en",
       theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
       liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true,
-      bg: "none", bgDim: 0.35, bgBlur: 0, uiOpacity: 1
+      bg: "none", bgDim: 0.35, bgBlur: 0, uiOpacity: 1, uiBlur: 6
     });
     store.set("settings", Settings);
     applySettings(); applyI18n(); renderSettings(); toast(t("set.reset_settings_done"));

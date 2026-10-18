@@ -415,7 +415,7 @@ body.side-mini .side .lbl, body.side-mini .side .logo span, body.side-mini .side
 .bg-layer { position: fixed; inset: 0; z-index: -1; background: var(--bg); background-size: cover; background-position: center; transition: background .3s; }
 .bg-layer::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,var(--bg-dim, 0)); backdrop-filter: blur(var(--bg-blur, 0px)); }
 body.has-bg { background: transparent; }
-body.has-bg .page .card2, body.has-bg .hlist, body.has-bg .htabs, body.has-bg .htools { backdrop-filter: blur(6px); }
+body.has-bg .page .card2, body.has-bg .hlist, body.has-bg .htabs, body.has-bg .htools, body.has-bg .panel, body.has-bg .side, body.has-bg .set-card, body.has-bg .set-sidebar, body.has-bg .wbox { backdrop-filter: blur(var(--ui-blur, 6px)); }
 .swatches { flex-wrap: wrap; }
 .bgsw { width: 64px; height: 42px; border-radius: 6px; border: 0; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.4); background-size: cover; background-position: center; position: relative; }
 .bgsw.on { box-shadow: 0 0 0 3px var(--green); }
@@ -1995,60 +1995,8 @@ button[data-act="resign"].confirming {
   width: 100%;
 }
 
-/* ================================================================== background scenes */
-.scene-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 14px 12px;
-}
-.scene-card {
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  text-align: center;
-  transition: transform .12s ease, color .15s ease;
-}
-.scene-card:hover {
-  transform: translateY(-2px);
-  color: var(--text);
-}
-.scene-thumb {
-  width: 120px;
-  height: 68px;
-  aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: outline-color .15s ease, box-shadow .15s ease;
-}
-.scene-card:hover .scene-thumb {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-}
-.scene-card.on .scene-thumb {
-  outline: 2px solid #81b64c;
-}
-.scene-card.on {
-  color: var(--text);
-}
-.scene-name {
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  max-width: 120px;
-  word-break: break-word;
-}
+/* scenes are tiles in the background row */
+.bgsw.scene { box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
 
 /* ===== multiple accounts ===== */
 .acc-popup {

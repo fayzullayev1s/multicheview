@@ -621,6 +621,8 @@
  "cancel": "Bekor qilish",
  "set.ui_opacity": "Interfeys shaffofligi",
  "set.ui_opacity_d": "Fon rasmi bilan: panellar, menyu va kartochkalar qanchalik zich bo‘lishi. Kichik qiymat = rasm ko‘proq ko‘rinadi.",
+ "set.ui_blur": "Interfeys xiraligi",
+ "set.ui_blur_d": "Panellar, menyu va kartochkalar ortidagi muz oyna effekti. Fon tanlanganda ko‘rinadi.",
  "bg.delete": "O‘chirish",
  "bg.delete_q": "Fon rasmingizni o‘chiraymi?",
  "bg.deleted": "Fon rasmi o‘chirildi"

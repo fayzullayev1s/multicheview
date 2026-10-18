@@ -622,6 +622,8 @@
  "cancel": "Cancel",
  "set.ui_opacity": "Interface transparency",
  "set.ui_opacity_d": "With a background picture: how solid the panels, menu and cards are. Lower = more of the picture shows through.",
+ "set.ui_blur": "Interface blur",
+ "set.ui_blur_d": "Frosted-glass blur behind the panels, menu and cards. Shows when a background is set.",
  "bg.delete": "Remove",
  "bg.delete_q": "Remove your background picture?",
  "bg.deleted": "Background picture removed"

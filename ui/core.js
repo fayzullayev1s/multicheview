@@ -111,6 +111,7 @@ function applySettings() {
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key === "custom" ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
+  document.body.style.setProperty("--ui-blur", (Settings.uiBlur ?? 6) + "px");
   store.set("settings", Settings);
 }
 const fmtEv = (cp, mate) => (mate != null ? "M" + Math.abs(mate) : Math.abs(cp) >= 1000 ? "10+" : (Math.abs(cp) / 100).toFixed(1));
