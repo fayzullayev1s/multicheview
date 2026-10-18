@@ -120,6 +120,7 @@ async function botTurn() {
 function endGame(result, reason) {
   PL.state = "over"; PL.result = result; PL.reason = reason; PL.thinking = false; PL.premove = null; stopClock();
   setTimeout(() => Sound.play("end"), 200); showPlay();
+  setTimeout(() => Effects.gameEnd(result, PL.myWhite, PL.pos), 260);          // board effects: king glow / tip-over, win celebration
 }
 function termination() {
   const r = PL.result, meWon = (r === "1-0") === PL.myWhite && r !== "1/2-1/2", winner = r === "1/2-1/2" ? null : meWon ? myName() : botName();

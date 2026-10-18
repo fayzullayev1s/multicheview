@@ -7,7 +7,7 @@ import os
 import chess.svg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-JS_ORDER = ["core.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "views.js"]
+JS_ORDER = ["core.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "appearance.js", "views.js"]
 
 
 def read(*p):

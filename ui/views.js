@@ -153,7 +153,7 @@ async function loadHistory(refresh) {
 }
 function thumbSVG(fen, flip) {
   if (!fen) return `<svg class="thumb" viewBox="0 0 8 8"></svg>`;
-  const [l, d] = THEMES_BOARD[Settings.theme] || THEMES_BOARD.green, b = P0(fen).b;
+  const [l, d] = themeDef(Settings.theme), b = P0(fen).b;
   let s = "";
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const x = flip ? 7 - f : f, y = flip ? 7 - r : r, c = b[r * 8 + f];
@@ -327,8 +327,6 @@ let cachedPieceSets = null, cachedCustom = [];
 let cachedScenes = null;
 let setAddAccOpen = false;
 
-const CLASSIC_THEMES = ["green", "brown", "walnut", "blue", "icy", "purple", "coral", "sand", "tournament", "night", "gray", "rose"];
-const TEXTURED_THEMES = ["wood", "dark_wood", "walnut_grain", "burled_wood", "marble", "stone", "metal", "glass", "neon", "newspaper", "parchment", "sky", "bubblegum"];
 const SET_CATS = ["board", "gameplay", "analysis", "puzzles", "sound", "interface", "account", "data"];
 
 function pieceSrcFor(setId, ch) {
@@ -349,40 +347,12 @@ function catIcon(cat) {
   return "";
 }
 
-function settingsPreviewBoardHTML() {
-  const [l, d, texKey] = THEMES_BOARD[Settings.theme] || THEMES_BOARD.green;
-  const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "none";
-  const startPos = P0(Chess.START);
-  let sqs = "";
-  for (let r = 0; r < 8; r++) {
-    for (let f = 0; f < 8; f++) {
-      const i = r * 8 + f, c = startPos.b[i];
-      const isDark = (f + r) % 2 === 1, col = isDark ? d : l;
-      const rk = Settings.coords && f === 0 ? `<span class="set-prev-co set-rk" style="color:${isDark ? l : d}">${8 - r}</span>` : "";
-      const fl = Settings.coords && r === 7 ? `<span class="set-prev-co set-fl" style="color:${isDark ? l : d}">${"abcdefgh"[f]}</span>` : "";
-      const pc = c ? `<div class="set-prev-pc" style="background-image:url(${pieceSrc(c)})"></div>` : "";
-      sqs += `<div class="set-prev-sq" style="background-color:${col};background-image:${tex};background-size:cover;background-blend-mode:overlay">${rk}${fl}${pc}</div>`;
-    }
-  }
-  return `<div class="set-board-preview"><div class="set-board-grid">${sqs}</div></div>`;
-}
-
-function themeCardHTML(k) {
-  const [l, d, texKey] = THEMES_BOARD[k] || THEMES_BOARD.green;
-  const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "";
-  const mini = Array.from({ length: 16 }, (_, i) => {
-    const isDark = (i + (i >> 2)) % 2;
-    const col = isDark ? d : l;
-    const texCss = tex ? `background-image:${tex};background-size:cover;background-blend-mode:overlay;` : "";
-    return `<i style="background-color:${col};${texCss}"></i>`;
-  }).join("");
-  return `<button class="thcard${Settings.theme === k ? " on" : ""}" data-set-theme="${k}"><span class="mini">${mini}</span><span class="thname">${t("theme_b." + k)}</span></button>`;
-}
-
 function settingsPieceSetsHTML() {
-  const sets = ["classic"].concat((cachedPieceSets || []).filter((s) => s !== "classic"));
+  const sets = ["classic", "blindfold"].concat((cachedPieceSets || []).filter((s) => s !== "classic"));
   let h = sets.map((s) => {
-    const name = s === "classic" ? t("set.pieces_classic") : s.charAt(0).toUpperCase() + s.slice(1);
+    const name = prettySet(s);
+    if (s === "blindfold") return `<div class="set-pc-wrap"><button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}" title="${esc(t("ap.blindfold_d"))}">
+      <div class="set-pc-prev set-pc-blind">${eyeOffIcon()}</div><div class="set-pc-name">${esc(name)}</div></button></div>`;
     const wN = pieceSrcFor(s, "N"), bK = pieceSrcFor(s, "k");
     const del = cachedCustom.includes(s) ? `<span class="set-pc-del" data-pieces-del="${esc(s)}" role="button" title="${esc(t("pc.delete"))}">✕</span>` : "";
     return `<div class="set-pc-wrap"><button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}">
@@ -395,18 +365,6 @@ function settingsPieceSetsHTML() {
   if (sets.length <= 1) {
     h += `<div class="set-pieces-hint muted small">${t("set.pieces_hint")}</div>`;
   }
-  return h;
-}
-
-function settingsSwatchesHTML() {
-  let h = Object.entries(BACKGROUNDS).map(([k, css]) =>
-    `<button class="bgsw${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" title="${t("bg." + k)}" style="background:${css || "var(--bg)"}"></button>`
-  ).join("");
-  h += settingsScenesHTML();
-  if (Settings.bgVer) {
-    h += `<span class="bgsw-wrap"><button class="bgsw${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" title="${t("bg.custom")}" style="background:url(/api/background?v=${Settings.bgVer}) center/cover no-repeat"></button><span class="bgsw-del" data-bg-del="1" role="button" title="${esc(t("bg.delete"))}">✕</span></span>`;
-  }
-  h += `<label class="bgsw bgsw-upload" title="${t("bg.upload")}" aria-label="${t("bg.upload")}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="#bdbbb7" stroke-width="2.5" fill="none" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><input type="file" accept="image/*" id="bgFile" hidden></label>`;
   return h;
 }
 
@@ -455,10 +413,12 @@ function dataRowHTML(kind, label, desc) {
 function getSearchableItems() {
   return [
     { cat: "board", id: "coords", label: t("set.coords"), desc: t("set.coords_d"), html: () => togRow("coords", t("set.coords"), t("set.coords_d")) },
-    { cat: "board", id: "anim", label: t("set.anim"), desc: t("set.anim_d"), html: () => ctlRow(t("set.anim"), t("set.anim_d"), `<div class="seg">${["off", "fast", "normal", "slow"].map((a) => `<button class="btn sm${Settings.anim === a ? " on" : ""}" data-set-anim="${a}">${t("anim." + a)}</button>`).join("")}</div>`) },
     { cat: "board", id: "legal_moves", label: t("set.legal_moves"), desc: t("set.legal_moves_d"), html: () => togRow("legalMoves", t("set.legal_moves"), t("set.legal_moves_d")) },
     { cat: "board", id: "pieces", label: t("set.pieces"), desc: t("set.pieces_hint"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.pieces")}</div><div class="set-piece-grid">${settingsPieceSetsHTML()}</div></div>` },
-    { cat: "board", id: "board_theme", label: t("set.board_theme"), desc: t("set.theme_classic") + " " + t("set.theme_textured"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.board_theme")}</div><div class="set-theme-subheading">${t("set.theme_classic")}</div><div class="thgrid">${CLASSIC_THEMES.map(themeCardHTML).join("")}</div><div class="set-theme-subheading" style="margin-top:16px">${t("set.theme_textured")}</div><div class="thgrid">${TEXTURED_THEMES.map(themeCardHTML).join("")}</div></div>` },
+    { cat: "board", id: "board_theme", label: t("set.board_theme"), desc: t("set.theme_classic") + " " + t("set.theme_textured") + " " + t("ap.custom"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.board_theme")}</div>${apBoardsHTML()}</div>` },
+    { cat: "board", id: "presets", label: t("ap.tab.presets"), desc: t("ap.custom"), html: () => `<div class="set-group"><div class="set-subheading">${t("ap.tab.presets")}</div>${apPresetsHTML()}</div>` },
+    { cat: "board", id: "move_method", label: t("mv.method"), desc: t("mv.title") + " " + t("mv.drag") + " " + t("mv.click"), html: () => apMoveSection() },
+    { cat: "board", id: "effects", label: t("fx.title"), desc: t("fx.result") + " " + t("fx.celebrate") + " " + t("fx.anim") + " " + t("set.anim"), html: () => apEffectsSection() },
 
     { cat: "gameplay", id: "premoves", label: t("set.premoves"), desc: t("set.premoves_d"), html: () => togRow("premoves", t("set.premoves"), t("set.premoves_d")) },
     { cat: "gameplay", id: "auto_queen", label: t("set.auto_queen"), desc: t("set.auto_queen_d"), html: () => togRow("autoQueen", t("set.auto_queen"), t("set.auto_queen_d")) },
@@ -481,11 +441,11 @@ function getSearchableItems() {
     { cat: "sound", id: "sound_volume", label: t("set.sound_volume"), desc: "", html: () => ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`) },
 
     { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
-    { cat: "interface", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div><div class="swatches">${settingsSwatchesHTML()}</div></div>` },
+    { cat: "board", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.background")}</div>${apBackgroundHTML()}</div>` },
     { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`) },
-    { cat: "interface", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
+    { cat: "board", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
     { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
-    ...(Settings.bg === "custom" ? [{ cat: "interface", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
+    ...(Settings.bg === "custom" ? [{ cat: "board", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
 
     { cat: "account", id: "account", label: t("set.accounts"), desc: "chess.com/" + ((LIB.config && LIB.config.username) || ""), html: () => settingsAccountsHTML() },
 
@@ -522,19 +482,7 @@ function renderSettingsRight(resetScroll = false) {
 
   let body = "";
   if (setTab === "board") {
-    body = `<div class="set-preview-wrap"><div class="set-subheading">${t("set.live_preview")}</div>${settingsPreviewBoardHTML()}</div>
-      <div class="set-group"><div class="set-subheading">${t("set.pieces")}</div><div class="set-piece-grid">${settingsPieceSetsHTML()}</div></div>
-      <div class="set-group"><div class="set-subheading">${t("set.board_theme")}</div>
-        <div class="set-theme-subheading">${t("set.theme_classic")}</div>
-        <div class="thgrid">${CLASSIC_THEMES.map(themeCardHTML).join("")}</div>
-        <div class="set-theme-subheading" style="margin-top:16px">${t("set.theme_textured")}</div>
-        <div class="thgrid">${TEXTURED_THEMES.map(themeCardHTML).join("")}</div>
-      </div>
-      <div class="set-group">
-        ${togRow("coords", t("set.coords"), t("set.coords_d"))}
-        ${ctlRow(t("set.anim"), t("set.anim_d"), `<div class="seg">${["off", "fast", "normal", "slow"].map((a) => `<button class="btn sm${Settings.anim === a ? " on" : ""}" data-set-anim="${a}">${t("anim." + a)}</button>`).join("")}</div>`)}
-        ${togRow("legalMoves", t("set.legal_moves"), t("set.legal_moves_d"))}
-      </div>`;
+    body = appearanceHTML();
   } else if (setTab === "gameplay") {
     body = `<div class="set-group">
       ${togRow("premoves", t("set.premoves"), t("set.premoves_d"))}
@@ -563,12 +511,8 @@ function renderSettingsRight(resetScroll = false) {
       ${ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`)}
     </div>
     <div class="set-group">
-      <div class="set-row-k">${t("set.background")}</div><div class="set-row-d" style="margin-bottom:12px">${t("set.background_d")}</div>
-      <div class="swatches">${settingsSwatchesHTML()}</div>
       <div style="margin-top:14px">${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`)}</div>
-      <div style="margin-top:14px">${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}</div>
       <div style="margin-top:14px">${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}</div>
-      ${Settings.bg === "custom" ? `<div style="margin-top:14px">${ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`)}</div>` : ""}
     </div>`;
   } else if (setTab === "account") {
     body = settingsAccountsHTML();
@@ -593,8 +537,10 @@ function renderSettingsRight(resetScroll = false) {
     </div>`;
   }
 
+  const apState = apBeforeRender(el);
   el.innerHTML = `<h2 class="set-sec-title">${t("set.cat_" + setTab)}</h2><div class="set-sec-desc">${t("set.cat_" + setTab + "_d")}</div>${body}`;
   el.scrollTop = keepScroll;
+  if (setTab === "board") apAfterRender(el, apState);
   if (setTab === "data") loadStorage();
 }
 
@@ -1157,6 +1103,7 @@ document.addEventListener("click", async (e) => {
     renderSettingsRight(true);
     return;
   }
+  if (App.route === "settings" && apClick(e)) return;
   if (e.target.closest("[data-bg-del]")) { e.stopPropagation(); deleteCustomBackground(); return; }
   const pdel = e.target.closest("[data-pieces-del]");
   if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
@@ -1290,6 +1237,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "submit-add-acc") { submitAddAccount(); }
 });
 document.addEventListener("input", (e) => {
+  if (App.route === "settings" && apInput(e)) return;
   if (e.target.id === "setSearch") {
     setQ = e.target.value.trim();
     document.querySelectorAll(".set-cat-btn").forEach((b) => b.classList.toggle("active", !setQ && b.dataset.setTab === setTab));
@@ -1303,6 +1251,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
 });
 document.addEventListener("change", (e) => {
+  if (App.route === "settings" && apChange(e)) return;
   const d = e.target.dataset || {};
   if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; renderHistory(); return; }
   if (d.f) { P.filter[d.f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; buildQueue(); startPuzzle(P.queue[0] || null, "practice"); return; }

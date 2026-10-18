@@ -13,17 +13,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ================================================================== i18n
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
-  liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true }, store.get("settings", {}));
+  liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true,
+  moveMethod: "both", resultAnim: true, celebration: "confetti", animLast: "normal", customBoard: null, presets: [] }, store.get("settings", {}));
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
 const PIECE_EXT = {};            // set name -> "svg" | "png" (custom sets may be PNG); filled from /api/pieces
 function pieceSrc(ch) {
   if (!ch) return "";
-  if (!Settings.pieces || Settings.pieces === "classic") return (PIECES && PIECES[ch]) || "";
+  if (!Settings.pieces || Settings.pieces === "classic" || Settings.pieces === "blindfold") return (PIECES && PIECES[ch]) || "";
   const color = ch === ch.toUpperCase() ? "w" : "b";
   return `/pieces/${Settings.pieces}/${color}${ch.toUpperCase()}.${PIECE_EXT[Settings.pieces] || "svg"}`;
 }
 function preloadPieceSet(setName) {
-  if (!setName || setName === "classic") return;
+  if (!setName || setName === "classic" || setName === "blindfold") return;
   ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"].forEach((ch) => {
     const img = new Image();
     const color = ch === ch.toUpperCase() ? "w" : "b";
@@ -64,7 +65,9 @@ function applyI18n(root = document) {
   root.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
   document.documentElement.lang = Settings.lang;
 }
-const ANIM_MS = { off: 0, fast: 110, normal: 190, slow: 320 };
+const ANIM_MS = { off: 0, fast: 110, normal: 190, slow: 320, natural: 260, arcade: 230, dynamic: 280 };
+// each animation style is a duration plus an easing curve (arcade overshoots and settles, dynamic lifts the piece mid-flight)
+const ANIM_EASE = { natural: "cubic-bezier(.45,.05,.25,1)", arcade: "cubic-bezier(.34,1.56,.64,1)", dynamic: "cubic-bezier(.7,0,.2,1)" };
 const svgTex = (inner, w = 120, h = 120) =>
   `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${inner}</svg>`).replace(/'/g, "%27")}')`;   // single quotes are safe inside style="..." attributes
 const TEXTURES = {
@@ -81,6 +84,11 @@ const TEXTURES = {
   parchment: svgTex(`<filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.04 0.04' numOctaves='3'/><feColorMatrix type='matrix' values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.1 0.25 0 0 0 0'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.32'/>`),
   sky: svgTex(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='%23ffffff' stop-opacity='0.4'/><stop offset='100%' stop-color='%233a7bd5' stop-opacity='0.18'/></linearGradient><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.025 0.025' numOctaves='2'/><feColorMatrix type='matrix' values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0.18 0 0 0 0'/></filter></defs><rect width='100%' height='100%' fill='url(#g)'/><rect width='100%' height='100%' filter='url(#c)'/>`),
   bubblegum: svgTex(`<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23ff9a9e' stop-opacity='0.32'/><stop offset='50%' stop-color='%23fecfef' stop-opacity='0.2'/><stop offset='100%' stop-color='%23a1c4fd' stop-opacity='0.28'/></linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/>`),
+  granite: svgTex(`<filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/><feColorMatrix type='matrix' values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 2.2 0 0 0 -0.9'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.55'/>`),
+  ice: svgTex(`<filter id='f'><feTurbulence type='turbulence' baseFrequency='0.018 0.03' numOctaves='4'/><feColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 4 0 0 0 -1.6'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.5'/>`),
+  rust: svgTex(`<filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.06' numOctaves='4'/><feColorMatrix type='matrix' values='0 0 0 0 0.55 0 0 0 0 0.25 0 0 0 0 0.08 1.6 0 0 0 -0.55'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.6'/>`),
+  sandstone: svgTex(`<filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.012 0.09' numOctaves='3'/><feColorMatrix type='matrix' values='0 0 0 0 0.45 0 0 0 0 0.32 0 0 0 0 0.18 0.5 0 0 0 0'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.45'/>`),
+  slate: svgTex(`<filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.008 0.06' numOctaves='4'/><feColorMatrix type='matrix' values='0 0 0 0 0.9 0 0 0 0 0.9 0 0 0 0 0.95 0.35 0 0 0 0'/></filter><rect width='100%' height='100%' filter='url(#f)' opacity='0.4'/>`),
 };
 const THEMES_BOARD = {
   green: ["#ebecd0", "#739552"], brown: ["#f0d9b5", "#b58863"], walnut: ["#e3c7a1", "#8b5e3c"], blue: ["#dee3e6", "#8ca2ad"],
@@ -91,21 +99,44 @@ const THEMES_BOARD = {
   metal: ["#d8dde3", "#6c7a89", "metal"], glass: ["#cfebec", "#5c9299", "glass"], neon: ["#1e293b", "#0f172a", "neon"],
   newspaper: ["#dedede", "#949494", "newspaper"], parchment: ["#f1e4c3", "#ab8d58", "parchment"], sky: ["#d9edfa", "#6fa8dc", "sky"],
   bubblegum: ["#fed6e3", "#a8c0ff", "bubblegum"],
+  red: ["#e2dccf", "#c9474e"], red_black: ["#c9474e", "#2e2c2b"], dark: ["#4b5563", "#1f2937"], graphite: ["#7a7a7a", "#4a4a4a"],
+  pink: ["#fdeef2", "#f3b6c6"], tangerine: ["#fde7b0", "#d8902f"], salmon: ["#f3dccb", "#cf5b4b"], light: ["#e9e9e9", "#b3b3b3"],
+  azure: ["#f2f7fd", "#4c8de8"], candy: ["#f7ebee", "#e591a3"], ash: ["#d8d5d1", "#827d77"], gold: ["#fbf7e2", "#c9a55d"],
+  ivory: ["#f7f4ec", "#c7a46b"], olive: ["#e5e4c8", "#7d8a4a"], teal: ["#d9eeea", "#3f8f86"], lavender: ["#ece6f6", "#8f7cc0"],
+  granite: ["#9a9a9a", "#5b5b5b", "granite"], slate: ["#6b737c", "#3a4047", "slate"], icy_sea: ["#b9e0ee", "#3d8db3", "ice"],
+  rust: ["#a9a9a9", "#a8622e", "rust"], sandstone: ["#dccaa6", "#a5885a", "sandstone"], dark_marble: ["#5a5a5a", "#2b2b2b", "marble"],
+  light_wood: ["#f0dcb8", "#c39a5f", "wood"], cherry: ["#e7b98f", "#8e3b20", "burled_wood"],
 };
+// the user's own two colours (Settings > Board & Pieces > Boards > Custom)
+function themeDef(k) {
+  if (k === "custom" && Settings.customBoard) return [Settings.customBoard.l, Settings.customBoard.d];
+  return THEMES_BOARD[k] || THEMES_BOARD.green;
+}
 const BACKGROUNDS = {
   none: "", charcoal: "radial-gradient(circle at 30% 20%, #3c3835, #1b1a18)", forest: "linear-gradient(160deg, #23412f, #0d1c14)",
   midnight: "linear-gradient(160deg, #1d2747, #090e1c)", ocean: "linear-gradient(160deg, #0f3443, #2e7a73)",
   sunset: "linear-gradient(160deg, #35203a, #7a3b2e 60%, #b8703a)", slate: "linear-gradient(160deg, #2c3e50, #161f28)",
   walnut: "repeating-linear-gradient(97deg, #3b2716 0 14px, #45301b 14px 23px, #33210f 23px 41px)",
 };
+let lastLook = null;              // theme / pieces / background as last applied, to crossfade only real changes
 function applySettings() {
-  const b = $("board"), themeDef = THEMES_BOARD[Settings.theme] || THEMES_BOARD.green;
-  const [l, d, texKey] = themeDef;
+  const look = [Settings.theme, JSON.stringify(Settings.customBoard), Settings.pieces, Settings.bg, Settings.bgVer].join("|");
+  if (lastLook && lastLook !== look) {
+    const [ot, oc, op, ob, ov] = lastLook.split("|");
+    if (ot !== Settings.theme || oc !== JSON.stringify(Settings.customBoard) || op !== Settings.pieces) crossfadeBoard();
+    if (ob !== Settings.bg || ov !== String(Settings.bgVer)) crossfadeBackground();
+  }
+  lastLook = look;
+  const b = $("board");
+  const [l, d, texKey] = themeDef(Settings.theme);
   const tex = texKey && TEXTURES[texKey] ? TEXTURES[texKey] : "none";
   b.style.setProperty("--sq-l", l); b.style.setProperty("--sq-d", d);
   b.style.setProperty("--sq-tex", tex);
   b.classList.toggle("nocoords", !Settings.coords);
-  b.style.setProperty("--anim", ANIM_MS[Settings.anim] + "ms");
+  b.style.setProperty("--anim", (ANIM_MS[Settings.anim] ?? 190) + "ms");
+  b.style.setProperty("--ease", ANIM_EASE[Settings.anim] || "cubic-bezier(.3, .7, .4, 1)");
+  b.classList.toggle("anim-dynamic", Settings.anim === "dynamic");
+  b.classList.toggle("blind", Settings.pieces === "blindfold");
   const bg = $("bgLayer"), key = Settings.bg || "none";
   bg.style.background = key === "custom" ? `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key === "custom" ? Settings.bgBlur ?? 0 : 0) + "px");
@@ -113,6 +144,30 @@ function applySettings() {
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
   document.body.style.setProperty("--ui-blur", (Settings.uiBlur ?? 6) + "px");
   store.set("settings", Settings);
+}
+// Changing the board, the pieces or the background fades the old look out over the new one (a frozen copy on top, ~0.45 s).
+function crossfadeBoard() {
+  const b = $("board");
+  if (!b || !b.offsetWidth || Settings.anim === "off") return;
+  b.querySelectorAll(".xfade").forEach((n) => n.remove());
+  const ov = document.createElement("div"), cs = getComputedStyle(b);
+  ov.className = "xfade" + (b.classList.contains("blind") ? " blind" : "");
+  ["--sq-l", "--sq-d", "--sq-tex"].forEach((v) => ov.style.setProperty(v, b.style.getPropertyValue(v) || cs.getPropertyValue(v)));
+  [$("sqs"), $("pcs")].forEach((n) => { if (n) { const c = n.cloneNode(true); c.removeAttribute("id"); ov.appendChild(c); } });
+  b.appendChild(ov);
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("out")));
+  setTimeout(() => ov.remove(), 700);
+}
+function crossfadeBackground() {
+  const bg = $("bgLayer");
+  if (!bg) return;
+  document.querySelectorAll(".bg-old").forEach((n) => n.remove());
+  const c = bg.cloneNode(false);
+  c.removeAttribute("id"); c.classList.add("bg-old"); c.style.cssText = bg.style.cssText;
+  if (!document.body.classList.contains("has-bg")) c.style.background = "var(--bg)";
+  bg.after(c);
+  requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add("out")));
+  setTimeout(() => c.remove(), 900);
 }
 const fmtEv = (cp, mate) => (mate != null ? "M" + Math.abs(mate) : Math.abs(cp) >= 1000 ? "10+" : (Math.abs(cp) / 100).toFixed(1));
 const signed = (cp, mate) => (mate != null ? (mate > 0 ? "+" : "−") + "M" + Math.abs(mate) : Math.abs(cp) < 5 ? "0.0" : (cp > 0 ? "+" : "−") + (Math.abs(cp) >= 1000 ? "10.0" : fmtEv(cp)));

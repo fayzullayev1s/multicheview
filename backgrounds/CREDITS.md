@@ -19,3 +19,14 @@ They are scaled to 1920 px wide; nothing else was changed. Downloaded by `fetch_
 | rainforest | Quinault Rain Forest June 2018 011.jpg | King of Hearts | CC BY-SA 4.0 |
 
 Find each file at `https://commons.wikimedia.org/wiki/File:<file name>`.
+| staunton | Chess game Staunton No. 6 perfil view 8.jpg | Wilfredor | CC0 |
+| pawns | Schachfiguren, Bauern -- 2022 -- 0022 (bw).jpg | Dietmar Rabich | CC BY-SA 4.0 |
+| tiger | Bengal tiger (Panthera tigris tigris) female 3.jpg | Charles J. Sharp | CC BY-SA 4.0 |
+| newspaper | 20210930 Wochenspiegel Merchweiler.jpg | Flocci Nivis | CC BY 4.0 |
+| dunes | Sossusvlei Dune Rippled cropped.jpg | Daniel Kraft | CC BY-SA 3.0 |
+| icy-forest | Ледяной лес.jpg | Aleks G | CC BY-SA 3.0 |
+| city-night | New York City at night HDR.jpg | Paulo Barcellos Jr. | CC BY-SA 2.0 |
+| waves | Breaking waves, Sète cf03.jpg | Christian Ferrer | CC BY 4.0 |
+| library | Long Room Interior, Trinity College Dublin, Ireland - Diliff.jpg | Diliff | CC BY-SA 4.0 |
+| aurora | Aurora in Abisko near Torneträsk.jpg | Pavel.shyshkouski | CC BY-SA 4.0 |
+| cherry-rails | Rail tracks and cherry trees in Ashino Park.jpg | 掬茶 | CC BY-SA 4.0 |

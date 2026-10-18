@@ -33,8 +33,8 @@ const Board = (() => {
       const [fx, fy] = cell(from), [tx, ty] = cell(to);
       pe.style.transition = "none"; pe.style.transform = `translate(${fx * 100}%,${fy * 100}%)`; pe.style.zIndex = 5;
       pe.getBoundingClientRect();
-      pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`;
-      setTimeout(() => { pe.style.zIndex = ""; }, ANIM_MS[Settings.anim] + 30);
+      pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`; pe.classList.add("moving");
+      setTimeout(() => { pe.style.zIndex = ""; pe.classList.remove("moving"); }, ANIM_MS[Settings.anim] + 30);
     });
     arL.innerHTML = o.arrows.map((a) => arrow(a.from, a.to, a.color, a.op)).join("");
     drawUser();
@@ -126,9 +126,12 @@ const Board = (() => {
     if (e.button !== 0) return;
     if (uArrows.length || Object.keys(uMarks).length) { uArrows = []; uMarks = {}; drawUser(); drawSquares(); }
     if (!inter) return;
-    if (sel && s !== sel && tryMove(sel, s, false)) return;
+    // Settings > Board & Pieces > Piece movement: "drag" = drag only, "click" = click the piece then its square, "both" = either
+    const method = Settings.moveMethod || "both";
+    if (sel && s !== sel && method !== "drag" && tryMove(sel, s, false)) return;
     if (own(s) && targets(s).length) {
       const wasSel = sel === s;
+      if (method === "click") { sel = wasSel ? null : s; drawSquares(); return; }
       sel = s; drawSquares();
       drag = { s, wasSel, pe: pcL.querySelector(`.pc[data-sq="${s}"]:not(.fade)`), x0: e.clientX, y0: e.clientY, moved: false, ghost: null, vx: 0, tilt: 0, lx: e.clientX, lt: performance.now(), px: e.clientX, py: e.clientY };
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* released already */ }
@@ -177,7 +180,7 @@ const Board = (() => {
     }
     if (!drag) return;
     const d = drag; drag = null;
-    if (!d.moved) { if (d.wasSel) { sel = null; drawSquares(); } return; }
+    if (!d.moved) { if (d.wasSel || Settings.moveMethod === "drag") { sel = null; drawSquares(); } return; }
     const s = sqAt(e.clientX, e.clientY);
     if (s && s !== d.s && tryMove(d.s, s, true)) { if (d.ghost) d.ghost.remove(); return; }
     snapBack(); if (s && s !== d.s) Sound.play("illegal", 0.6);
