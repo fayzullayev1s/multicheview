@@ -1,3 +1,42 @@
+// ================================================================== move effects
+// "dynamic": a pale streak grows behind the moving piece like its ghost, a faint ring spreads where it lands, a captured
+// piece swells and fades. "arcade": the streak glows electric blue for White and red for Black, and a captured piece
+// turns red inside a red burst. The layer sits under the pieces so the streak stays behind the piece.
+const MoveFX = {
+  on: (style) => style === "dynamic" || style === "arcade",
+  layer(host) {
+    let l = host.querySelector(":scope > .mfx");
+    if (!l) { l = document.createElement("div"); l.className = "mfx"; host.insertBefore(l, host.querySelector(":scope > .pcs, :scope > .dpc")); }
+    return l;
+  },
+  // a, b: [x, y] cells from and to; n: cells per side; white: the side that moved; src: the moving piece's image;
+  // cap: { at: [x, y], src } for a capture
+  play(host, { a, b, n = 8, ms, style, white, src, cap }) {
+    if (!MoveFX.on(style) || !ms) return;
+    const L = MoveFX.layer(host), c = 100 / n, blind = host.classList.contains("blind");
+    const add = (html, life) => { const tp = document.createElement("template"); tp.innerHTML = html; const e = tp.content.firstElementChild; L.appendChild(e); setTimeout(() => e.remove(), life); };
+    const box = (p, cls, inner) => `<div class="mfx-sq ${cls}" style="left:${p[0] * c}%;top:${p[1] * c}%;width:${c}%;height:${c}%">${inner}</div>`;
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    const tone = style === "arcade" ? (white ? "cy" : "rd") : "gh";
+    if (len) add(`<div class="mfx-trail ${tone}" style="left:${(a[0] + 0.5) * c}%;top:${(a[1] + 0.5) * c}%;width:${len * c}%;height:${c * 0.4}%;--rot:${Math.atan2(dy, dx)}rad;--ms:${ms}ms"></div>`, ms + 450);
+    // afterimages: fading copies of the piece that follow a few steps behind it (tinted blue / red in arcade)
+    if (len && src && !blind) [[0.12, 0.42], [0.24, 0.22]].forEach(([lag, op]) => {
+      const look = style === "arcade" ? `mfx-ghost ${tone}" style="-webkit-mask-image:url(${src});mask-image:url(${src});` : `mfx-ghost" style="background-image:url(${src});`;
+      add(`<div class="${look}width:${c}%;height:${c}%;--ax:${a[0] * 100}%;--ay:${a[1] * 100}%;--bx:${b[0] * 100}%;--by:${b[1] * 100}%;--ms:${ms}ms;--lag:${ms * lag}ms;--op:${op}"></div>`, ms * 1.4 + 100);
+    });
+    if (style === "dynamic") add(box(b, "", `<i class="mfx-ring"></i>`), 500);
+    if (!cap) return;
+    const img = blind ? "" : `<i class="mfx-pc" style="background-image:url(${cap.src})"></i>`;
+    setTimeout(() => {
+      if (style === "dynamic") add(box(cap.at, "free mfx-cap-d", img), 450);
+      else {                                                   // arcade: the piece goes red (its own shape filled red) inside a red burst
+        const red = blind ? "" : `<i class="mfx-pc mfx-red" style="-webkit-mask-image:url(${cap.src});mask-image:url(${cap.src})"></i>`;
+        add(box(cap.at, "mfx-glow", ""), 900); add(box(cap.at, "free mfx-cap-a", `<b class="mfx-burst"></b><span class="mfx-cap-in">${img}${red}</span>`), 650);
+      }
+    }, ms * (style === "arcade" ? 0.2 : 0.3));          // the captured piece starts to go as the attacker closes in
+  },
+};
+
 // ================================================================== board (pieces, arrows, drag & drop, premoves)
 const Board = (() => {
   const el = $("board"), sqL = $("sqs"), pcL = $("pcs"), arL = $("arrows"), uaL = $("uarrows"), bdL = $("badges");
@@ -23,18 +62,22 @@ const Board = (() => {
       if (!c) return; const f = i & 7, r = i >> 3, [x, y] = o.flip ? [7 - f, 7 - r] : [f, r];
       ph += `<div class="pc" data-sq="${Chess.name(i)}" style="background-image:url(${pieceSrc(c)});transform:translate(${x * 100}%,${y * 100}%)"></div>`;
     });
-    if (o.captured && o.anim && ANIM_MS[Settings.anim]) {
+    if (o.captured && o.anim && ANIM_MS[Settings.anim] && !MoveFX.on(Settings.anim)) {      // dynamic / arcade draw their own capture
       const [x, y] = cell(o.captured.sq);
       ph += `<div class="pc fade" style="background-image:url(${pieceSrc(o.captured.piece)});--t:translate(${x * 100}%,${y * 100}%);transform:var(--t)"></div>`;
     }
     pcL.innerHTML = ph;
-    if (o.anim && ANIM_MS[Settings.anim]) o.anim.forEach(({ from, to }) => {
+    el.classList.toggle("arc-b", pos.white);                 // arcade colours the last move by who made it: blue White, red Black
+    if (o.anim && ANIM_MS[Settings.anim]) o.anim.forEach(({ from, to }, n) => {
       const pe = pcL.querySelector(`.pc[data-sq="${to}"]:not(.fade)`); if (!pe) return;
       const [fx, fy] = cell(from), [tx, ty] = cell(to);
       pe.style.transition = "none"; pe.style.transform = `translate(${fx * 100}%,${fy * 100}%)`; pe.style.zIndex = 5;
       pe.getBoundingClientRect();
       pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`; pe.classList.add("moving");
       setTimeout(() => { pe.style.zIndex = ""; pe.classList.remove("moving"); }, ANIM_MS[Settings.anim] + 30);
+      const c = pos.b[Chess.parseSq(to)];
+      MoveFX.play(el, { a: [fx, fy], b: [tx, ty], ms: ANIM_MS[Settings.anim], style: Settings.anim, white: !!c && c === c.toUpperCase(), src: c && pieceSrc(c),
+        cap: n === 0 && o.captured ? { at: cell(o.captured.sq), src: pieceSrc(o.captured.piece) } : null });
     });
     arL.innerHTML = o.arrows.map((a) => arrow(a.from, a.to, a.color, a.op)).join("");
     drawUser();

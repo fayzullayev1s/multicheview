@@ -45,8 +45,8 @@ function refreshPlayFeedback() {
   const last = PL.moves[PL.moves.length - 1], flip = !PL.myWhite !== PL.flipView, ev = PL.evals[PL.moves.length];
   if (Settings.playEval && ev) setEval(ev.cp, ev.mate, flip, false);
   if (last && last.cls && Settings.liveFeedback) { if (Board.busy) Board.setBadge(badge(last.cls, last.uci.slice(2, 4))); else return showPlay(null); }
-  const box = $("livefb"); if (box) box.outerHTML = liveFbHTML();
-  const ml = $("playMoves"); if (ml) ml.outerHTML = playMovesHTML();
+  const box = $("livefb"); if (box) morphOuter(box, liveFbHTML());
+  const ml = $("playMoves"); if (ml) morphOuter(ml, playMovesHTML());
 }
 function startClock() { stopClock(); if (!PL.clock) return; PL.last = performance.now(); PL.timer = setInterval(tickClock, 100); }
 function stopClock() { if (PL.timer) { clearInterval(PL.timer); PL.timer = null; } }

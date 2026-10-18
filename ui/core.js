@@ -10,6 +10,40 @@ const store = {
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Patch a live element to match new markup, touching only what changed. Nodes that stay the same keep their
+// running CSS animations, focus and scroll, so a panel re-rendered on every engine or job tick never flashes.
+function morph(el, html) {
+  const tpl = document.createElement("template"); tpl.innerHTML = html;
+  morphKids(el, tpl.content);
+}
+function morphOuter(el, html) {                            // same, for one element swapped for new markup
+  const tpl = document.createElement("template"); tpl.innerHTML = html.trim();
+  const nu = tpl.content.firstElementChild;
+  if (!nu || nu.nodeName !== el.nodeName || nu.id !== el.id) { el.replaceWith(...tpl.content.childNodes); return; }
+  morphNode(el, nu);
+}
+function morphKids(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((y, i) => {
+    const x = an[i];
+    if (!x) a.appendChild(y);
+    else if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && x.id !== y.id)) a.replaceChild(y, x);
+    else if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; }
+    else if (!x.isEqualNode(y)) morphNode(x, y);
+  });
+  for (let i = an.length - 1; i >= bn.length; i--) an[i].remove();
+}
+function morphNode(x, y) {
+  for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+  for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+  morphKids(x, y);
+  const busy = document.activeElement === x;                 // never yank a value out from under the user
+  if (x.nodeName === "INPUT") {
+    if (x.type === "checkbox" || x.type === "radio") x.checked = y.hasAttribute("checked");
+    else if (!busy && x.value !== (y.getAttribute("value") ?? "")) x.value = y.getAttribute("value") ?? "";
+  } else if (x.nodeName === "SELECT" && !busy) { const o = y.querySelector("option[selected]"); if (o) x.value = o.value; }
+  else if (x.nodeName === "TEXTAREA" && !busy) x.value = y.textContent;
+}
 
 // ================================================================== i18n
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
@@ -66,9 +100,9 @@ function applyI18n(root = document) {
   root.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
   document.documentElement.lang = Settings.lang;
 }
-const ANIM_MS = { off: 0, fast: 110, normal: 190, slow: 320, natural: 260, arcade: 230, dynamic: 280 };
+const ANIM_MS = { off: 0, fast: 110, normal: 190, slow: 320, natural: 260, arcade: 250, dynamic: 200 };
 // each animation style is a duration plus an easing curve (arcade overshoots and settles, dynamic lifts the piece mid-flight)
-const ANIM_EASE = { natural: "cubic-bezier(.45,.05,.25,1)", arcade: "cubic-bezier(.34,1.56,.64,1)", dynamic: "cubic-bezier(.7,0,.2,1)" };
+const ANIM_EASE = { natural: "cubic-bezier(.45,.05,.25,1)", arcade: "cubic-bezier(.22,1,.36,1)", dynamic: "cubic-bezier(.45,0,.55,1)" };
 const svgTex = (inner, w = 120, h = 120) =>
   `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${inner}</svg>`).replace(/'/g, "%27")}')`;   // single quotes are safe inside style="..." attributes
 const TEXTURES = {
@@ -141,6 +175,7 @@ function applySettings() {
   b.style.setProperty("--anim", (ANIM_MS[Settings.anim] ?? 190) + "ms");
   b.style.setProperty("--ease", ANIM_EASE[Settings.anim] || "cubic-bezier(.3, .7, .4, 1)");
   b.classList.toggle("anim-dynamic", Settings.anim === "dynamic");
+  b.classList.toggle("anim-arcade", Settings.anim === "arcade");
   b.classList.toggle("blind", Settings.pieces === "blindfold");
   const bg = $("bgLayer"), key = Settings.bg || "none";
   bg.style.background = key === "custom" ? `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";

@@ -2370,10 +2370,49 @@ body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }
 .board.blind .pc, .xfade.blind .pc { opacity: 0; }
 .bg-old { transition: opacity .7s ease; }
 .bg-old.out { opacity: 0; }
-/* "dynamic" piece animation: the piece lifts mid-flight */
-.board.anim-dynamic .pc.moving, .dpc.lift { animation: dynlift var(--anim) ease-in-out; }
-/* the image grows, not the element: scaling the element would also scale its translate() offset and throw it off its path */
-@keyframes dynlift { 50% { background-size: 113%; background-position: center; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .35)); } }
+/* move effects (MoveFX in board.js): "dynamic" leaves a pale ghost streak, "arcade" an electric blue (White) or red (Black) one */
+.mfx { position: absolute; inset: 0; pointer-events: none; }
+.mfx-trail { position: absolute; border-radius: 999px; transform-origin: 0 50%; transform: translateY(-50%) rotate(var(--rot)) scaleX(0);
+  animation: mfx-grow var(--ms) var(--ease, ease-in-out) forwards, mfx-fade .3s ease-out var(--ms) forwards; }
+@keyframes mfx-grow { to { transform: translateY(-50%) rotate(var(--rot)) scaleX(1); } }
+@keyframes mfx-fade { to { opacity: 0; } }
+.mfx-trail.gh { background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, .14) 50%, rgba(255, 255, 255, .5)); filter: blur(1px); }
+.mfx-ghost { position: absolute; left: 0; top: 0; background-size: 100%; background-repeat: no-repeat; opacity: 0; transform: translate(var(--ax), var(--ay));
+  animation: mfx-ghost-mv var(--ms) var(--ease, ease-in-out) var(--lag) forwards, mfx-ghost-op var(--ms) linear var(--lag) forwards; }
+.mfx-ghost.cy, .mfx-ghost.rd { background: rgb(var(--arc)); -webkit-mask-size: 100%; mask-size: 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.mfx-ghost.cy { --arc: 70, 205, 255; } .mfx-ghost.rd { --arc: 255, 72, 82; }
+@keyframes mfx-ghost-mv { from { transform: translate(var(--ax), var(--ay)); } to { transform: translate(var(--bx), var(--by)); } }
+@keyframes mfx-ghost-op { from { opacity: var(--op); } 70% { opacity: calc(var(--op) * .6); } to { opacity: 0; } }
+.mfx-trail.cy { --arc: 70, 205, 255; }
+.mfx-trail.rd { --arc: 255, 72, 82; }
+.mfx-trail.cy, .mfx-trail.rd { background: linear-gradient(to right, rgba(var(--arc), 0), rgba(var(--arc), .35) 55%, rgba(var(--arc), .85)); filter: drop-shadow(0 0 5px rgba(var(--arc), .9)); }
+.mfx-trail.cy::after, .mfx-trail.rd::after { content: ""; position: absolute; left: 0; right: 0; top: 38%; height: 24%; border-radius: inherit;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .95)); animation: mfx-zap 70ms steps(2) infinite; }
+@keyframes mfx-zap { 50% { opacity: .45; } }
+.mfx-sq { position: absolute; overflow: hidden; }
+.mfx-sq.free { overflow: visible; }
+.mfx-ring { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; border-radius: 50%; background: #000; opacity: .09;
+  animation: mfx-ring-o .3s ease-in-out forwards, mfx-ring-s .4s cubic-bezier(.33, 1, .68, 1) forwards; }
+@keyframes mfx-ring-o { to { opacity: 0; } }
+@keyframes mfx-ring-s { from { transform: translate(-50%, -50%) scale(.6); } to { transform: translate(-50%, -50%) scale(1.5); } }
+.mfx-pc { position: absolute; inset: 0; background-size: 100%; background-repeat: no-repeat; }
+.mfx-cap-d .mfx-pc { transform-origin: 50% 90%; animation: mfx-cap-d .4s ease-in-out forwards; }
+@keyframes mfx-cap-d { to { opacity: 0; transform: scale(2); } }
+.mfx-cap-in { position: absolute; inset: 0; animation: mfx-cap-a .5s cubic-bezier(.5, 0, .75, 0) forwards; }
+.mfx-red { background: #ff3b30; -webkit-mask-size: 100%; mask-size: 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; opacity: 0; animation: mfx-redden .18s ease-out forwards; }
+@keyframes mfx-redden { to { opacity: .85; } }
+@keyframes mfx-cap-a { 40% { transform: scale(1.08); opacity: 1; } to { transform: scale(.35); opacity: 0; } }
+.mfx-burst { position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 70, 55, .95) 0 46%, rgba(255, 70, 55, .55) 58%, rgba(255, 70, 55, 0) 70%);
+  animation: mfx-burst .6s cubic-bezier(.33, 1, .68, 1) forwards; }
+@keyframes mfx-burst { from { transform: scale(.35); } 55% { opacity: 1; } to { transform: scale(1.12); opacity: 0; } }
+.mfx-glow { background: rgba(255, 96, 60, .6); animation: mfx-fade .9s ease-out forwards; }
+/* arcade: the moving piece glows, and the last move is outlined instead of filled */
+.board.anim-arcade .pc.moving { filter: drop-shadow(0 0 calc(var(--bs) * .008) rgba(70, 205, 255, .95)); }
+.board.anim-arcade.arc-b .pc.moving { filter: drop-shadow(0 0 calc(var(--bs) * .008) rgba(255, 72, 82, .95)); }
+.board.anim-arcade .sq.last::after { background: none; box-shadow: inset 0 0 0 calc(var(--bs) * .0045) rgba(70, 205, 255, .95); }
+.board.anim-arcade.arc-b .sq.last::after { box-shadow: inset 0 0 0 calc(var(--bs) * .0045) rgba(255, 72, 82, .95); }
+.ap-demo .dpc.arc { filter: drop-shadow(0 0 4px rgba(255, 72, 82, .95)); }
+.ap-demo.anim-arcade .dsq.hl::after { background: none; box-shadow: inset 0 0 0 2px rgba(255, 72, 82, .95); }
 /* game result: winner's king glows, loser's king tips over, a draw rings both kings */
 .fx-ring { position: absolute; width: 12.5%; height: 12.5%; pointer-events: none; z-index: 1; border-radius: 50%; animation: fxring 1.4s ease-in-out 3; }
 .fx-ring.win { background: radial-gradient(circle, rgba(255, 214, 64, .95) 0%, rgba(255, 190, 40, .55) 40%, rgba(255, 190, 40, 0) 72%); }

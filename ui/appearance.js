@@ -216,7 +216,7 @@ const ANIM_STYLES = ["slow", "normal", "fast", "natural", "arcade", "dynamic"];
 function apEffectsSection() {
   const on = Settings.anim !== "off", cur = on ? Settings.anim : Settings.animLast || "normal";
   const fx = demoBoardHTML(8, 8, "rnbqkbnr".split("").map((c, i) => [c, i, 0]).concat("pppppppp".split("").map((c, i) => [c, i, 1]), "PPPPPPPP".split("").map((c, i) => [c, i, 6]), "RNBQKBNR".split("").map((c, i) => [c, i, 7])), "ap-demo-fx");
-  const an = demoBoardHTML(3, 3, [["B", 0, 2, "b"]], "ap-demo-anim");
+  const an = demoBoardHTML(3, 3, [["P", 2, 0, "p"], ["b", 0, 2, "b"]], "ap-demo-anim");
   return `<div class="set-group ap-sec"><div class="set-subheading">${t("fx.title")}</div>
     ${togRow("resultAnim", t("fx.result"), t("fx.result_d"))}
     <div class="ap-two"><div class="ap-two-l">
@@ -281,17 +281,25 @@ function apStartDemos(root) {
   })();
   const an = root.querySelector("#apAnimDemo");
   if (an) (async () => {
-    const b = an.querySelector('[data-id="b"]'), board = an.querySelector(".ap-demo");
+    const b = an.querySelector('[data-id="b"]'), p = an.querySelector('[data-id="p"]'), board = an.querySelector(".ap-demo");
     let there = false;
     while (alive(an)) {
       await sleep(1100); if (!alive(an)) break;
-      const style = Settings.anim === "off" ? null : Settings.anim, ms = style ? ANIM_MS[style] : 0;
+      const style = Settings.anim === "off" ? null : Settings.anim, ms = style ? ANIM_MS[style] : 0, ease = ANIM_EASE[style] || "cubic-bezier(.3,.7,.4,1)";
+      board.classList.toggle("anim-arcade", style === "arcade"); board.style.setProperty("--ease", ease);
       board.querySelectorAll(".dsq").forEach((s) => s.classList.remove("hl"));
       board.querySelector(`[data-c="${there ? "2,0" : "0,2"}"]`).classList.add("hl");
       board.querySelector(`[data-c="${there ? "0,2" : "2,0"}"]`).classList.add("hl");
-      b.style.transition = ms ? `transform ${ms}ms ${ANIM_EASE[style] || "cubic-bezier(.3,.7,.4,1)"}` : "none";
-      b.classList.remove("lift"); void b.offsetWidth; if (style === "dynamic") b.classList.add("lift"); b.style.setProperty("--anim", ms + "ms");
+      b.style.transition = ms ? `transform ${ms}ms ${ease}` : "none";
+      const from = there ? [2, 0] : [0, 2], to = there ? [0, 2] : [2, 0], takes = !there;      // going up the bishop takes the pawn
+      if (takes) p.style.transition = p.style.opacity = "";
+      if (takes && MoveFX.on(style)) p.style.opacity = 0;    // the effect draws the captured pawn itself
+      else if (takes) { p.style.transition = `opacity ${ms}ms ease-in`; p.style.opacity = 0; }
+      b.classList.toggle("arc", style === "arcade");
       there = !there; b.style.transform = there ? "translate(200%,0%)" : "translate(0%,200%)";
+      MoveFX.play(board, { a: from, b: to, n: 3, ms, style, white: false, src: pieceSrc("b"), cap: takes ? { at: [2, 0], src: pieceSrc("P") } : null });
+      setTimeout(() => b.classList.remove("arc"), ms + 30);
+      if (!takes) setTimeout(() => { p.style.transition = "opacity .35s ease"; p.style.opacity = 1; }, ms + 250);    // the pawn comes back for the next round
     }
   })();
 }

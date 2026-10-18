@@ -1035,6 +1035,7 @@ async function uploadBackground(file) {
 }
 
 // ================================================================== board-view panel
+let lastCardHTML = null;
 function renderPanel(full = true) {
   let head = "", h, split = false;
   if (App.route === "play") { head = headerHTML(t("nav.play")); h = playPanel(); }
@@ -1046,17 +1047,21 @@ function renderPanel(full = true) {
   else if (App.mode === "explore") { head = headerHTML(t("explore.title"), "game-back"); h = explorePanel(); }
   else if (App.mode === "guess") { head = headerHTML(t("guess.btn"), "game-back"); h = guessPanel(); }
   else if (R.g) { head = headerHTML(R.g.unreviewed ? t("game.title") : t("review.title")); h = reviewPanel(); split = !R.g.unreviewed ? R.k > 0 : true; }
-  $("phead").innerHTML = head;
+  morph($("phead"), head);
   const body = $("pbody"), prevMw = $("mwrap"), keepMw = prevMw ? prevMw.scrollTop : 0, keepBody = body.scrollTop;
-  const prevCardEl = body.querySelector(".rcard") || body.querySelector(".bubble"), prevBubble = prevCardEl && prevCardEl.innerHTML;
-  body.classList.toggle("split", split); body.innerHTML = h;
+  const prevBubble = lastCardHTML;
+  body.classList.toggle("split", split); morph(body, h);
   if (!split) body.scrollTop = keepBody;
   const mw = $("mwrap"), cur = mw && mw.querySelector(".mv.cur");
   if (mw) { mw.scrollTop = keepMw; if (cur) { const top = cur.getBoundingClientRect().top - mw.getBoundingClientRect().top + mw.scrollTop;
     if (top < mw.scrollTop + 4 || top > mw.scrollTop + mw.clientHeight - 30) mw.scrollTop = Math.max(0, top - mw.clientHeight / 2); } else if (App.route === "play") mw.scrollTop = mw.scrollHeight; }
+  // the coach card types itself in and pops only when its text really changed; a tick with the same text leaves it alone
   const cb = body.querySelector(".cbody"), cardEl = body.querySelector(".rcard") || body.querySelector(".bubble");
-  if (full && cb && cardEl && cardEl.innerHTML !== prevBubble) typeIn(cb);
-  else if (cardEl && prevBubble != null && cardEl.innerHTML === prevBubble) cardEl.style.animation = "none";      // same text: no flashing while a review/job ticks
+  lastCardHTML = cardEl ? cardEl.innerHTML : null;
+  if (cardEl && lastCardHTML !== prevBubble) {
+    cardEl.style.animation = "none"; void cardEl.offsetWidth; cardEl.style.animation = "";
+    if (full && cb) typeIn(cb);
+  }
   if (App.mode === "review" && R.g && !R.g.unreviewed && R.k === 0) countUp();
   // pinned main action, like the big green button on review pages
   let cta = "";
@@ -1071,7 +1076,7 @@ function renderPanel(full = true) {
     if (PL.state === "setup") cta = `<button class="btn green wide" data-act="play">${t("play.play")}</button>`;
     else if (PL.state === "over") cta = PL.reviewGameId ? `<button class="btn green wide" data-act="open-played">${t("play.open_review")}</button>` : `<button class="btn green wide" data-act="review-played" ${PL.submitted ? "disabled" : ""}>${PL.submitted ? t("job.title") + "…" : "★ " + t("review.title")}</button>`;
   }
-  $("pcta").innerHTML = cta;
+  morph($("pcta"), cta);
   let nav = { prev: false, next: false, play: false };
   if (App.mode === "review" && R.g) nav = { prev: R.k > 0, next: R.k < R.g.plies.length, play: true };
   else if (App.mode === "explore") nav = { prev: true, next: X.i < X.line.length };

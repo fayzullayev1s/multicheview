@@ -388,7 +388,8 @@ function summaryPanel(g) {
 }
 function countUp() {
   document.querySelectorAll(".count[data-to]").forEach((el) => {
-    const to = parseFloat(el.dataset.to); if (isNaN(to)) return;
+    const to = parseFloat(el.dataset.to); if (isNaN(to) || el._counted === to) return;     // count each number up once, not on every re-render
+    el._counted = to;
     const t0 = performance.now(), dur = 900;
     const f = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(1); if (k < 1) requestAnimationFrame(f); };
     requestAnimationFrame(f);
