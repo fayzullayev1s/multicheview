@@ -1,3 +1,9 @@
+## Multichess 0.1.7
+
+- Dynamic and Arcade piece animations: a ghost trail behind the moving piece, blue or red sparks in Arcade, captured pieces burst away.
+- Custom board colours can be see-through, so your background shows through the board.
+- Panels no longer flicker while a game is analysed; the piece-set list is trimmed to 14 sets.
+
 ## Multichess 0.1.6
 
 - Board & Pieces has Boards, Pieces, Background and Presets tabs with a live preview, 39 piece sets, your own board colours and smooth switching.
