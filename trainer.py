@@ -613,8 +613,16 @@ def _set_ext(path):
     return None
 
 
+def _set_version(path):
+    """Changes whenever a file in the set changes; the UI puts it in the image address so the images can be cached."""
+    try:
+        return int(max(os.path.getmtime(os.path.join(path, n)) for n in os.listdir(path)))
+    except (OSError, ValueError):
+        return 0
+
+
 def list_piece_sets():
-    ext, custom = {}, []
+    ext, ver, custom = {}, {}, []
     for root in PIECE_ROOTS:
         if not os.path.isdir(root):
             continue
@@ -624,9 +632,10 @@ def list_piece_sets():
                 e = _set_ext(p)
                 if e:
                     ext[entry] = e
+                    ver[entry] = _set_version(p)
                     if os.path.exists(os.path.join(p, ".custom")):
                         custom.append(entry)
-    return {"sets": sorted(ext), "ext": ext, "custom": sorted(custom)}
+    return {"sets": sorted(ext), "ext": ext, "ver": ver, "custom": sorted(custom)}
 
 
 def save_piece_set(name, files):
@@ -829,7 +838,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "image/png" if file_name.endswith(".png") else "image/svg+xml")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-cache")       # a custom set can be replaced under the same name
+            # an address with ?v= names one version of the set, so the browser may keep it: the board rebuilds its pieces on
+            # every move, and with no-cache WebKit downloaded them again each time and showed empty squares meanwhile.
+            # Without v= a custom set can still be replaced under the same name.
+            versioned = "v=" in self.path.partition("?")[2]
+            self.send_header("Cache-Control", "max-age=31536000, immutable" if versioned else "no-cache")
             # an uploaded SVG is only ever shown as an image; if someone opens its address directly, it still may not run anything
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
             self.end_headers()

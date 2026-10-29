@@ -4,6 +4,22 @@
 // turns red inside a red burst. The layer sits under the pieces so the streak stays behind the piece.
 const MoveFX = {
   on: (style) => style === "dynamic" || style === "arcade",
+  // Arcade tints a piece by using its image as a CSS mask. WebKit loads a mask image in a different mode and swaps out
+  // the cached piece image under the same address, so every board redraw downloaded the pieces again and they stayed
+  // blank until the download finished (seconds while the engine keeps the server busy). Masks therefore use a data:
+  // copy of each image, fetched once under its own address; until it arrives the ghost is drawn untinted.
+  masks: new Map(),
+  mask(src) {
+    if (!src || src.startsWith("data:")) return src;
+    const m = MoveFX.masks.get(src);
+    if (m !== undefined) return m;
+    MoveFX.masks.set(src, null);
+    fetch(src + (src.includes("?") ? "&" : "?") + "mask").then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then((b) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }))
+      .then((u) => MoveFX.masks.set(src, u), () => MoveFX.masks.delete(src));
+    return null;
+  },
+  warm() { "KQRBNPkqrbnp".split("").forEach((ch) => MoveFX.mask(pieceSrc(ch))); },
   layer(host) {
     let l = host.querySelector(":scope > .mfx");
     if (!l) { l = document.createElement("div"); l.className = "mfx"; host.insertBefore(l, host.querySelector(":scope > .pcs, :scope > .dpc")); }
@@ -20,8 +36,10 @@ const MoveFX = {
     const tone = style === "arcade" ? (white ? "cy" : "rd") : "gh";
     if (len) add(`<div class="mfx-trail ${tone}" style="left:${(a[0] + 0.5) * c}%;top:${(a[1] + 0.5) * c}%;width:${len * c}%;height:${c * 0.4}%;--rot:${Math.atan2(dy, dx)}rad;--ms:${ms}ms"></div>`, ms + 450);
     // afterimages: fading copies of the piece that follow a few steps behind it (tinted blue / red in arcade)
+    if (style === "arcade") MoveFX.warm();
+    const mk = style === "arcade" && MoveFX.mask(src);
     if (len && src && !blind) [[0.12, 0.42], [0.24, 0.22]].forEach(([lag, op]) => {
-      const look = style === "arcade" ? `mfx-ghost ${tone}" style="-webkit-mask-image:url(${src});mask-image:url(${src});` : `mfx-ghost" style="background-image:url(${src});`;
+      const look = mk ? `mfx-ghost ${tone}" style="-webkit-mask-image:url(${mk});mask-image:url(${mk});` : `mfx-ghost" style="background-image:url(${src});`;
       add(`<div class="${look}width:${c}%;height:${c}%;--ax:${a[0] * 100}%;--ay:${a[1] * 100}%;--bx:${b[0] * 100}%;--by:${b[1] * 100}%;--ms:${ms}ms;--lag:${ms * lag}ms;--op:${op}"></div>`, ms * 1.4 + 100);
     });
     if (style === "dynamic") add(box(b, "", `<i class="mfx-ring"></i>`), 500);
@@ -30,7 +48,8 @@ const MoveFX = {
     setTimeout(() => {
       if (style === "dynamic") add(box(cap.at, "free mfx-cap-d", img), 450);
       else {                                                   // arcade: the piece goes red (its own shape filled red) inside a red burst
-        const red = blind ? "" : `<i class="mfx-pc mfx-red" style="-webkit-mask-image:url(${cap.src});mask-image:url(${cap.src})"></i>`;
+        const rm = !blind && MoveFX.mask(cap.src);
+        const red = rm ? `<i class="mfx-pc mfx-red" style="-webkit-mask-image:url(${rm});mask-image:url(${rm})"></i>` : "";
         add(box(cap.at, "mfx-glow", ""), 900); add(box(cap.at, "free mfx-cap-a", `<b class="mfx-burst"></b><span class="mfx-cap-in">${img}${red}</span>`), 650);
       }
     }, ms * (style === "arcade" ? 0.2 : 0.3));          // the captured piece starts to go as the attacker closes in
@@ -53,6 +72,7 @@ const Board = (() => {
   function render(opts) {
     o = Object.assign({ hl: {}, arrows: [], badge: null, anim: null, captured: null, burst: null }, opts);
     pos = P0(o.fen);
+    if (Settings.anim === "arcade") MoveFX.warm();          // mask copies are ready before the first move animates
     const k = o.fen.split(" ")[0] + o.flip;
     if (k !== key) { uArrows = []; uMarks = {}; key = k; }
     sel = null; closePromo();

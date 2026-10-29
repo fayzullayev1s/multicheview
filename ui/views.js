@@ -331,8 +331,7 @@ const SET_CATS = ["board", "gameplay", "analysis", "puzzles", "sound", "interfac
 
 function pieceSrcFor(setId, ch) {
   if (setId === "classic") return (PIECES && PIECES[ch]) || "";
-  const color = ch === ch.toUpperCase() ? "w" : "b";
-  return `/pieces/${setId}/${color}${ch.toUpperCase()}.${PIECE_EXT[setId] || "svg"}`;
+  return pieceURL(setId, ch);
 }
 
 function catIcon(cat) {
@@ -922,8 +921,9 @@ async function validatePieceSet() {
   if (!API.on || !Settings.pieces || Settings.pieces === "classic") return;
   try {
     const r = await api("/api/pieces");
-    Object.assign(PIECE_EXT, (r && r.ext) || {}); cachedCustom = (r && r.custom) || [];
+    notePieceSets(r); cachedCustom = (r && r.custom) || [];
     if (!((r && r.sets) || []).includes(Settings.pieces)) { Settings.pieces = "classic"; applySettings(); Board.refresh(); }
+    else if (PIECE_VER[Settings.pieces]) { preloadPieceSet(Settings.pieces); Board.refresh(); }     // switch to the cacheable addresses now
   } catch (e) {}
 }
 
@@ -958,7 +958,7 @@ function addCustomPieces() {
     if (!r || r.value !== "ok") return;
     try {
       const res = await api("/api/pieces-upload", { name: r.text || first || "my-set", files });
-      cachedPieceSets = res.sets; cachedCustom = res.custom; Object.assign(PIECE_EXT, res.ext || {});
+      cachedPieceSets = res.sets; cachedCustom = res.custom; notePieceSets(res);
       Settings.pieces = res.saved; preloadPieceSet(res.saved); applySettings(); Board.refresh(); renderSettingsRight();
       toast(t("pc.saved", { n: esc(res.saved) }));
     } catch (er) { toast(esc(er.message)); }
@@ -991,7 +991,7 @@ function renderSettings() {
     if (API.on) {
       api("/api/pieces").then((res) => {
         cachedPieceSets = (res && res.sets) || [];
-        Object.assign(PIECE_EXT, (res && res.ext) || {}); cachedCustom = (res && res.custom) || [];
+        notePieceSets(res); cachedCustom = (res && res.custom) || [];
         if (App.route === "settings") renderSettingsRight();
       }).catch(() => {});
     }

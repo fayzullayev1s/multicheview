@@ -52,19 +52,20 @@ const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", 
   darkMode: true, showRatings: true, showStreaks: true, postGame: true, pieceIcons: true, sidebar: null }, store.get("settings", {}));
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
 const PIECE_EXT = {};            // set name -> "svg" | "png" (custom sets may be PNG); filled from /api/pieces
+const PIECE_VER = {};            // set name -> version; in the address it lets the browser keep the images (see trainer.py)
+function notePieceSets(r) { Object.assign(PIECE_EXT, (r && r.ext) || {}); Object.assign(PIECE_VER, (r && r.ver) || {}); }
+function pieceURL(setName, ch) {
+  const color = ch === ch.toUpperCase() ? "w" : "b", v = PIECE_VER[setName];
+  return `/pieces/${setName}/${color}${ch.toUpperCase()}.${PIECE_EXT[setName] || "svg"}${v ? "?v=" + v : ""}`;
+}
 function pieceSrc(ch) {
   if (!ch) return "";
   if (!Settings.pieces || Settings.pieces === "classic" || Settings.pieces === "blindfold") return (PIECES && PIECES[ch]) || "";
-  const color = ch === ch.toUpperCase() ? "w" : "b";
-  return `/pieces/${Settings.pieces}/${color}${ch.toUpperCase()}.${PIECE_EXT[Settings.pieces] || "svg"}`;
+  return pieceURL(Settings.pieces, ch);
 }
 function preloadPieceSet(setName) {
   if (!setName || setName === "classic" || setName === "blindfold") return;
-  ["K", "Q", "R", "B", "N", "P", "k", "q", "r", "b", "n", "p"].forEach((ch) => {
-    const img = new Image();
-    const color = ch === ch.toUpperCase() ? "w" : "b";
-    img.src = `/pieces/${setName}/${color}${ch.toUpperCase()}.${PIECE_EXT[setName] || "svg"}`;
-  });
+  "KQRBNPkqrbnp".split("").forEach((ch) => { new Image().src = pieceURL(setName, ch); });
 }
 const PR = {};
 function t(key, vars) {
