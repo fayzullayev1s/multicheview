@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// The release key stays on this Mac (android/keystore.properties + multichess-release.keystore, both outside git).
+// Every later APK must be signed with the same key, or the phone refuses it as an update.
+val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
 // Stockfish is not kept in git (100 MB per CPU type): sync.py copies the official Android builds into src/main/jniLibs
 // as libstockfish.so, the one name Android lets an app run as a program on every version from 9 up.
@@ -17,7 +23,7 @@ android {
         versionName = "0.1.0"
     }
 
-    // one APK per CPU type, so a phone downloads one 76 MB engine instead of two
+    // one APK per CPU type, so a phone gets one Stockfish (about 100 MB) instead of two
     splits {
         abi {
             isEnable = true
@@ -31,8 +37,18 @@ android {
         jniLibs { useLegacyPackaging = true }        // unpack libstockfish.so to nativeLibraryDir, where it may be executed
     }
 
+    signingConfigs {
+        if (signing.isNotEmpty()) create("release") {
+            storeFile = rootProject.file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
