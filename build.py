@@ -40,17 +40,29 @@ def translations():
     return langs
 
 
-def main():
-    js = "\n".join(read("ui", f) for f in JS_ORDER)
+MOBILE_JS = ["store.js", "engine.js", "pgn.js", "openings.js", "chesscom.js", "analysis.js", "backend.js"]
+
+
+def main(mobile=False, out=None):
+    """mobile: the phone build. The server's work is done inside the page (mobile/*.js, placed right after net.js)."""
+    files = [("ui", f) for f in JS_ORDER]
+    if mobile:
+        at = JS_ORDER.index("net.js") + 1
+        files[at:at] = [("mobile", f) for f in MOBILE_JS]
+    js = "\n".join(read(*f) for f in files)
+    if mobile:
+        js = js.replace("/*__COACH_EN__*/null", read("i18n", "coach_en.json").strip())
     js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(), ensure_ascii=False))
     html = read("ui", "shell.html")
     css = read("ui", "styles.css")
     html = html.replace("/*__CSS__*/", css + light_css(css)).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
     html = html.replace("/*__JS__*/", js.replace("</script", "<\\/script"))
-    with open(os.path.join(HERE, "review.html"), "w", encoding="utf-8") as f:
+    out = out or os.path.join(HERE, "review.html")
+    with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    print(f"wrote review.html ({len(html) // 1024} KB, languages: {', '.join(sorted(translations()))})")
+    print(f"wrote {os.path.relpath(out, HERE)} ({len(html) // 1024} KB, languages: {', '.join(sorted(translations()))})")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(mobile="--mobile" in sys.argv, out=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--out=")), None))

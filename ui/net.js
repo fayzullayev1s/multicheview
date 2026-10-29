@@ -33,8 +33,9 @@ function requestLive(fen, onDone) {
   const have = Live.cache.get(fen); if (have && have.deep) { onDone && onDone(fen); return; }
   Live.timer = setTimeout(async () => {
     try {
-      if (!have) { const r = await api("/api/analyse", { fen, multipv: 3, ms: 160 }); if (id !== Live.id) return; Live.cache.set(fen, r); onDone && onDone(fen); }
-      const r2 = await api("/api/analyse", { fen, multipv: 3, ms: 1200 }); r2.deep = true; Live.cache.set(fen, r2); if (id === Live.id) onDone && onDone(fen);
+      // live: a newer request may stop this one (the phone build answers it with what it has, marked partial)
+      if (!have) { const r = await api("/api/analyse", { fen, multipv: 3, ms: 160, live: true }); if (id !== Live.id) return; Live.cache.set(fen, r); onDone && onDone(fen); }
+      const r2 = await api("/api/analyse", { fen, multipv: 3, ms: 1200, live: true }); r2.deep = !r2.partial; Live.cache.set(fen, r2); if (id === Live.id) onDone && onDone(fen);
     } catch (e) { /* engine busy */ }
   }, 70);
 }

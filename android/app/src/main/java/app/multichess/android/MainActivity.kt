@@ -1,0 +1,117 @@
+package app.multichess.android
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.webkit.WebViewCompat
+import java.util.Locale
+import java.io.File
+
+// The whole app is the same page as on the desktop (review.html), shown in one WebView. The page, pieces and photos come from
+// the APK's assets through a fake https address, so the page behaves like a normal website (storage, fetch, CORS) without a
+// server. Stockfish and the data files are reached through two small bridges (EngineBridge, StoreBridge).
+class MainActivity : Activity() {
+    companion object { const val MIN_WEBVIEW = 90 }
+
+    private lateinit var web: WebView
+    private lateinit var engine: EngineBridge
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        if (webViewMajor() in 1 until MIN_WEBVIEW) { showUpdateWebView(); return }
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        web = WebView(this)
+        web.setBackgroundColor(0xFF312E2B.toInt())
+        setContentView(web)
+
+        val dataDir = File(filesDir, "data").apply { mkdirs() }
+        val assets = LocalAssets(this, dataDir)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mediaPlaybackRequiresUserGesture = false
+            textZoom = 100                         // the system font size setting must not break the board layout
+            setSupportZoom(false)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                if (request.url.host == LocalAssets.HOST) assets.open(request.url) else null
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.host == LocalAssets.HOST) return false
+                openExternal(request.url)              // chess.com, lichess and other links open in the browser
+                return true
+            }
+        }
+        engine = EngineBridge(this, web)
+        web.addJavascriptInterface(engine, "MCEngine")
+        web.addJavascriptInterface(StoreBridge(dataDir), "MCStore")
+        web.addJavascriptInterface(AppBridge(this), "MCApp")
+        web.loadUrl("https://${LocalAssets.HOST}/review.html")
+    }
+
+    // The page needs a WebView from 2021 or later (Chrome 90+). Android 9 phones get new ones from Google Play
+    // ("Android System WebView", up to version 138); a phone that never updated it still has the 2018 one, which cannot show the page.
+    private fun webViewMajor(): Int = try {
+        WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+    } catch (_: Exception) { 0 }
+
+    private fun showUpdateWebView() {
+        val lang = Locale.getDefault().language
+        val (text, button) = when (lang) {
+            "uz" -> "Multichess ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
+            "ru" -> "Для работы Multichess нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
+            else -> "Multichess needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
+        }
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad); setBackgroundColor(0xFF312E2B.toInt())
+        }
+        box.addView(TextView(this).apply { this.text = text; textSize = 18f; setTextColor(0xFFFFFFFF.toInt()); gravity = Gravity.CENTER })
+        box.addView(Button(this).apply {
+            this.text = button
+            setOnClickListener {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview"))) }
+                catch (_: Exception) { openExternal(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")) }
+            }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
+        setContentView(box)
+    }
+
+    fun openExternal(uri: Uri) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) {}
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (!::web.isInitialized) { super.onBackPressed(); return }
+        // the page decides first (close a dialog, leave a review); only when it has nothing to close does the app go back
+        web.evaluateJavascript("window.mcBack ? String(mcBack()) : 'false'") { r ->
+            if (r != "\"true\"") {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
+        }
+    }
+
+    override fun onPause() { if (::web.isInitialized) web.onPause(); super.onPause() }   // stops drawing and animations, not timers: a review keeps going
+    override fun onResume() { super.onResume(); if (::web.isInitialized) web.onResume() }
+
+    override fun onDestroy() {
+        if (::engine.isInitialized) engine.close()
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
+}
