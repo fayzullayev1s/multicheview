@@ -1,0 +1,14 @@
+{
+  "name": "multichess-e2e",
+  "private": true,
+  "description": "End-to-end tests: the real page against trainer.py with a fake engine, desktop and phone layouts",
+  "scripts": {
+    "test": "playwright test",
+    "test:phone": "playwright test --project=phone",
+    "test:desktop": "playwright test --project=desktop",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
+}

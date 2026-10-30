@@ -5,8 +5,13 @@
 document.documentElement.classList.add("mobile");
 
 const MUI = {
-  // the app icon's knight (Apple Symbols ♞), fitted to a 24×24 box
-  knight: "M22.31 23.98 7.44 24Q7.36 23.28 7.36 22.88Q7.36 21.67 8.1 19.89Q8.85 18.1 9.96 16.67L11.08 15.23Q12.02 14.02 12.61 12.16Q11.53 13.57 10.45 14.25Q9.37 14.92 7.68 15.21Q7.1 16.56 6.57 17.12Q6.04 17.69 5.35 17.69Q5.22 17.69 4.88 17.67Q5.49 17.19 5.9 16.4Q4.67 17.53 4.21 17.53Q3.65 17.53 2.61 16.42Q1.57 15.31 1.57 14.71Q1.57 14.06 2.13 12.63Q2.68 11.21 3.37 10.07L4.32 8.53Q4.72 7.87 5.09 6.88Q5.59 5.49 5.99 5.04Q6.39 4.58 7.65 3.94Q7.29 3.21 7.1 2.86L6.55 1.94Q6.43 1.7 6.43 1.45Q6.43 1.08 6.92 1.08Q7.34 1.08 8.17 1.69Q9 2.3 9.86 3.23Q10.09 2.28 10.09 1.96L10.06 0.82Q10.06 0.31 10.23 0.11Q10.33 0 10.51 0Q11.95 0 12.8 3.05Q15.74 4.14 17.51 5.99Q19.16 7.74 20.51 10.54Q21.32 12.19 21.87 15.04Q22.43 17.9 22.43 20.42L22.36 22.1ZM21.3 22.8 21.37 20.58Q21.37 17.9 20.89 15.35Q20.42 12.8 19.6 11.02Q18.38 8.39 16.92 6.87Q15.45 5.35 13.03 4.18L13.19 5.12Q16.71 7.02 18.63 10.99Q20.56 14.96 20.56 20.31L20.55 21.3L20.51 22.8ZM9.03 5.86Q7.79 6.04 7.37 6.48Q6.96 6.92 6.96 8.06L7.16 7.87Q7.98 7.63 8.08 7.44L8.66 6.39Q8.76 6.2 9.03 5.86ZM4.13 14.15Q3.45 14.22 3.16 14.84Q3.39 14.91 3.55 14.91Q4.13 14.91 4.13 14.27Q4.13 14.25 4.13 14.15Z",
+  // the play button's knight: the Cburnett knight of the built-in piece set (CC BY-SA 3.0 / GPL-2.0+, see THIRD_PARTY.md),
+  // white with dark-green lines; the viewBox is its outline's box, so it sits in the middle of the round button
+  knight: '<svg viewBox="5 6 34.5 34.5" aria-hidden="true"><g fill="#fff" stroke="#2e4a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/>' +
+    '<path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3"/>' +
+    '<path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z" fill="#2e4a16"/>' +
+    '<path d="M15 15.5a.5 1.5 0 1 1-1 0 .5 1.5 0 1 1 1 0z" transform="matrix(.866 .5 -.5 .866 9.693 -5.173)" fill="#2e4a16"/></g></svg>',
   // line icons, all drawn to the same 24×24 box and stroke so they read as one size
   ic: {
     hist: "M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 3.5v5h5M12 8v4.5l3 2",
@@ -22,7 +27,7 @@ const MUI = {
     flip: "M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4",
     board: "M4 4h16v16H4zM4 12h16M12 4v16M4 4h8v8H4zM12 12h8v8h-8z",
     clock: "M12 5.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM12 9.5V13l2.5 1.5M9.5 2.5h5M12 2.5v3",
-    pulse: "M3.5 12h4l2.5-7 4 14 2.5-7h4",
+    pulse: "M3.5 3.5v15a2 2 0 0 0 2 2h15M7.5 15l4-4.5 3 3 5.5-6.5",
     sound: "M4 9.5v5h3.5l5 4.5v-14l-5 4.5zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11",
     sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
     user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0",
@@ -55,7 +60,7 @@ try { window.matchMedia("(prefers-color-scheme: light)").addEventListener("chang
 const M_TABS = [["history", "m.nav.history", MUI.ic.hist], ["puzzles", "m.nav.puzzles", MUI.ic.target], ["play"], ["insights", "m.nav.insights", MUI.ic.bars], ["settings", "m.nav.settings", MUI.ic.gear]];
 function mNavHTML() {
   return `<span class="mind"></span>` + M_TABS.map(([r, k, ic]) => r === "play"
-    ? `<button class="mfab" data-mr="play" aria-label="${esc(t("m.nav.play"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MUI.knight}"/></svg></button>`
+    ? `<button class="mfab" data-mr="play" aria-label="${esc(t("m.nav.play"))}">${MUI.knight}</button>`
     : `<button class="mnb" data-mr="${r}">${mSvg(ic)}<span>${esc(t(k))}</span></button>`).join("");
 }
 function mNavEl() {
@@ -73,7 +78,7 @@ function mNavUpdate() {
   if (on) { ind.style.opacity = 1; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
   else { const fab = n.querySelector(".mfab"); ind.style.opacity = 0; ind.style.transform = `translateX(${fab.offsetLeft + 3}px) scale(.5)`; }
   // the review has its own floating bar, and a game in progress must not lose taps to the bar
-  const hide = !document.getElementById("vWelcome").classList.contains("on") ? (r === "game" || (r === "play" && PL.state === "playing")) : true;
+  const hide = !document.getElementById("vWelcome").classList.contains("on") ? (r === "game" || r === "play") : true;
   n.classList.toggle("out", hide);
   document.documentElement.classList.toggle("m-nonav", hide);
 }
@@ -259,7 +264,7 @@ playPanel = ((orig) => function () {
   if (PL.state !== "setup" || !API.on) return orig.apply(this, arguments);
   const n = API.levels.length || 10, lv = API.levels[PL.level - 1] || { name: "Level " + PL.level, elo: "" };
   const tg = (k, d) => `<label class="mtg"><div><b>${esc(t(k))}</b>${d ? `<small>${esc(t(d))}</small>` : ""}</div><span class="sw2"><input type="checkbox" data-set="${k === "set.live_feedback" ? "liveFeedback" : "playEval"}"${Settings[k === "set.live_feedback" ? "liveFeedback" : "playEval"] ? " checked" : ""}><span></span></span></label>`;
-  return `<header class="mplay-h"><b>${esc(t("play.title"))}</b><small>${esc(t("play.new_sub"))}</small></header>` +
+  return `<header class="mplay-h"><button class="mib" data-act="back-to" data-to="history" aria-label="${esc(t("back"))}">${mSvg(MUI.ic.back)}</button><div><b>${esc(t("play.title"))}</b><small>${esc(t("play.new_sub"))}</small></div></header>` +
     `<div class="msec">${esc(t("play.strength"))}</div>` +
     `<div class="mcard lvl"><div class="lv"><span><b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span></span></div>` +
     `<input type="range" min="1" max="${n}" value="${PL.level}" data-pl="level" style="--p:${((PL.level - 1) / Math.max(1, n - 1)) * 100}%">` +
@@ -315,3 +320,7 @@ document.addEventListener("click", (e) => {
   else if (a === "theme") { Settings.mTheme = m.dataset.v; applySettings(); renderSettingsRight(); }
   else if (a === "text") { Settings.mText = m.dataset.v; applySettings(); renderSettingsRight(); }
 });
+
+// The desktop code applied the settings before this file loaded: apply them once more, so the phone's theme
+// ("System" follows the phone) and text size are right from the first screen.
+applySettings();

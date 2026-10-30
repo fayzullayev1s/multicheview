@@ -22,3 +22,8 @@ android/app/src/main/assets/
 android/app/src/main/jniLibs/
 android/keystore.properties
 android/*.keystore
+# end-to-end tests: installed packages, built pages, results
+e2e/node_modules/
+e2e/.out/
+e2e/test-results/
+e2e/playwright-report/

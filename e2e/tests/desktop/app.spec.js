@@ -1,0 +1,84 @@
+// The desktop layout: the main flows a player goes through, end to end, against trainer.py and the fake engine.
+const { test, expect, open, state } = require("../fixtures");
+
+// Click a board square by its name (the board reads the pointer position, so the centre of the square is enough).
+async function clickSquare(page, sq) {
+  const box = await page.locator(`#board .sq[data-sq="${sq}"]`).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test("history lists the games, reviewed ones with both accuracies", async ({ page }) => {
+  await open(page);
+  const rows = page.locator(".hrow");
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.count()).toBeGreaterThan(5);
+  await expect(page.locator(".hrow .accs").first()).toBeVisible();
+  await expect(page.locator(".hrow [data-review]").first()).toBeVisible();
+});
+
+test("a reviewed game: start the review, step with the arrow keys, the eval bar follows", async ({ page }) => {
+  await open(page);
+  await page.locator(".hrow:has(.accs)").first().click();
+  await expect(page.locator("#vBoard.view.on")).toBeVisible();
+  await page.locator('[data-act="start"]').click();
+  await expect.poll(() => state(page, () => R.k)).toBe(1);
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+  await expect.poll(() => state(page, () => R.k)).toBe(7);
+  await expect(page.locator(".rcard")).toBeVisible();
+  await expect(page.locator("#elines")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => state(page, () => R.k)).toBe(6);
+  const h = await page.locator("#evW").evaluate((el) => el.style.height);
+  expect(h).toMatch(/%$/);
+});
+
+test("an unreviewed game gets reviewed by the engine and opens", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const id = await page.locator(".hrow [data-review]").first().getAttribute("data-review");
+  await page.locator(`.hrow [data-review="${id}"]`).click();
+  await expect(page.locator("#vBoard.view.on")).toBeVisible();
+  await expect.poll(() => state(page, () => !!(R.g && !R.g.unreviewed)), { timeout: 110_000, intervals: [1000] }).toBe(true);
+  await expect(page.locator('[data-act="start"]')).toBeVisible();
+});
+
+test("play a game against the bot: move, bot answers, resign", async ({ page }) => {
+  await open(page, "#/play");
+  await page.evaluate(() => { PL.color = "white"; PL.tc = "none"; renderPanel(); });
+  await page.locator('[data-act="play"]').click();
+  await expect.poll(() => state(page, () => PL.state)).toBe("playing");
+  await clickSquare(page, "e2");
+  await clickSquare(page, "e4");
+  await expect.poll(() => state(page, () => PL.moves.length), { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await page.locator('[data-act="resign"]').click();          // first tap asks, the second confirms
+  await page.locator('[data-act="resign"][data-confirming="1"]').click();
+  await expect.poll(() => state(page, () => PL.state)).toBe("over");
+  await expect(page.locator('[data-act="rematch"]')).toBeVisible();
+});
+
+test("puzzles open with a position to solve", async ({ page }) => {
+  await open(page, "#/puzzles");
+  await expect(page.locator("#vBoard.view.on")).toBeVisible();
+  await expect(page.locator("#board .pc").first()).toBeVisible();
+});
+
+test("insights show the record and the mistake types", async ({ page }) => {
+  await open(page, "#/insights");
+  await expect(page.locator(".cards .card").first()).toBeVisible();
+  await expect(page.locator(".bars .bar").first()).toBeVisible();
+});
+
+test("settings: a board colour and the language are kept after a reload", async ({ page }) => {
+  await open(page, "#/settings");
+  await page.locator('[data-set-theme]:not(.on)').first().click();
+  const theme = await state(page, () => Settings.theme);
+  await page.locator('[data-set-tab="interface"]').click();
+  await page.locator('[data-lang="uz"]').first().click();
+  await expect.poll(() => state(page, () => Settings.lang)).toBe("uz");
+  await page.reload();
+  await open(page, "#/settings");
+  expect(await state(page, () => Settings.theme)).toBe(theme);
+  const uz = await state(page, () => I18N.uz["nav.history"]);
+  await expect(page.locator('.navi[data-route="history"] .lbl')).toHaveText(uz);
+  expect(uz).not.toBe(await state(page, () => I18N.en["nav.history"]));
+});
