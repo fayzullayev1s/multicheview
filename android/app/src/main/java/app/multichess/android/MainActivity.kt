@@ -2,6 +2,7 @@ package app.multichess.android
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebResourceRequest
@@ -30,7 +31,7 @@ class MainActivity : Activity() {
         if (webViewMajor() in 1 until MIN_WEBVIEW) { showUpdateWebView(); return }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
-        web.setBackgroundColor(0xFF312E2B.toInt())
+        web.setBackgroundColor(0xFF1C1B19.toInt())
         setContentView(web)
 
         val dataDir = File(filesDir, "data").apply { mkdirs() }
@@ -87,6 +88,14 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         setContentView(box)
+    }
+
+    fun setTextZoom(pct: Int) { if (::web.isInitialized) web.settings.textZoom = pct }
+
+    // dark mode switched on the phone: the page's "System" theme follows it
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::web.isInitialized) web.evaluateJavascript("window.mcThemeChanged && mcThemeChanged()", null)
     }
 
     fun openExternal(uri: Uri) {

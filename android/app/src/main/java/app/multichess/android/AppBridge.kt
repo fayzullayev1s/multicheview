@@ -2,13 +2,15 @@ package app.multichess.android
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
 // Small things the page needs from the phone: what the device can do (to size the engine and pick the light effects),
-// opening links in the browser, and the app version.
+// opening links in the browser, the app version, the phone's dark mode, keeping the screen on and the text size.
 class AppBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun device(): String {
@@ -28,5 +30,25 @@ class AppBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun openUrl(url: String) {
         if (url.startsWith("https://") || url.startsWith("http://")) activity.runOnUiThread { activity.openExternal(Uri.parse(url)) }
+    }
+
+    // "1" when the phone is in dark mode: the page's "System" theme follows it (prefers-color-scheme is not reliable in a WebView).
+    @JavascriptInterface
+    fun night(): String =
+        if ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) "1" else "0"
+
+    // The screen stays on while a game is played or a review runs (the "Keep the screen on" setting).
+    @JavascriptInterface
+    fun keepAwake(on: Boolean) {
+        activity.runOnUiThread {
+            if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // The app's own text size setting (Small / Medium / Large), as a percent; kept in a safe range so the layout holds.
+    @JavascriptInterface
+    fun textZoom(pct: Int) {
+        activity.runOnUiThread { activity.setTextZoom(pct.coerceIn(85, 120)) }
     }
 }

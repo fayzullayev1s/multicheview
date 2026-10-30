@@ -46,19 +46,28 @@ def translations(mobile=False):
 MOBILE_JS = ["store.js", "engine.js", "pgn.js", "openings.js", "chesscom.js", "analysis.js", "backend.js"]
 
 
-def main(mobile=False, out=None):
-    """mobile: the phone build. The server's work is done inside the page (mobile/*.js, placed right after net.js)."""
+def main(mobile=False, out=None, phone_ui=False):
+    """mobile: the phone build. The server's work is done inside the page (mobile/*.js, placed right after net.js).
+    The phone build also gets the phone layout (mobile/mobile.css, mobile/ui.js). phone_ui alone puts that layout on the
+    desktop page, so it can be tried in a browser against trainer.py (python build.py --phone-ui --out=...)."""
+    phone_ui = phone_ui or mobile
     files = [("ui", f) for f in JS_ORDER]
     if mobile:
         at = JS_ORDER.index("net.js") + 1
         files[at:at] = [("mobile", f) for f in MOBILE_JS]
+    if phone_ui:
+        files.append(("mobile", "ui.js"))
     js = "\n".join(read(*f) for f in files)
     if mobile:
         js = js.replace("/*__COACH_EN__*/null", read("i18n", "coach_en.json").strip())
-    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(mobile), ensure_ascii=False))
+    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(phone_ui), ensure_ascii=False))
     html = read("ui", "shell.html")
     css = read("ui", "styles.css")
-    html = html.replace("/*__CSS__*/", css + light_css(css)).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
+    if phone_ui:
+        css = css + light_css(css) + read("mobile", "mobile.css")   # the phone styles carry their own light colours
+    else:
+        css = css + light_css(css)
+    html = html.replace("/*__CSS__*/", css).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
     html = html.replace("/*__JS__*/", js.replace("</script", "<\\/script"))
     out = out or os.path.join(HERE, "review.html")
     with open(out, "w", encoding="utf-8") as f:
@@ -68,4 +77,5 @@ def main(mobile=False, out=None):
 
 if __name__ == "__main__":
     import sys
-    main(mobile="--mobile" in sys.argv, out=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--out=")), None))
+    main(mobile="--mobile" in sys.argv, out=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--out=")), None),
+         phone_ui="--phone-ui" in sys.argv)
