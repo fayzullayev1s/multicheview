@@ -12,7 +12,7 @@ npx playwright test --ui         # watch them run
 npm run report                   # the last run's report, with traces of failures
 ```
 
-- `serve.py` builds both pages into `.out/`, copies `fixture/data` (real `mr_smokee` games, some reviewed) to a temp folder,
+- `serve.py` builds both pages into `.out/`, copies `fixture/userdata` (real `mr_smokee` games, some reviewed) to a temp folder,
   and starts `trainer.py` on port 8790 with the fake engine. A real Stockfish is never started.
 - The page cannot reach the internet during tests; a page error or console error fails the test.
 - Run before every release: all green, or no release.

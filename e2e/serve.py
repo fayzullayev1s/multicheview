@@ -1,7 +1,7 @@
 """Test server for the end-to-end tests (Playwright starts it, see playwright.config.js).
 
 1. Builds the desktop page and the phone page into e2e/.out/ (review.html in the repo is left alone).
-2. Copies e2e/fixture/data to a fresh temp folder, so every run starts from the same games and settings.
+2. Copies e2e/fixture/userdata to a fresh temp folder, so every run starts from the same games and settings.
 3. Runs trainer.py on the given port, offline, with the fake engine (random legal moves): never a real Stockfish.
 """
 import os
@@ -26,7 +26,7 @@ def main():
 
     tmp = tempfile.mkdtemp(prefix="mc-e2e-")             # no spaces: the engine wrapper's path goes on a shebang-free exec line
     data = os.path.join(tmp, "data")
-    shutil.copytree(os.path.join(HERE, "fixture", "data"), data)
+    shutil.copytree(os.path.join(HERE, "fixture", "userdata"), data)
     engine = os.path.join(tmp, "fakefish")
     with open(engine, "w") as f:
         f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(ROOT, "build_app", "fake_engine.py")}" "$@"\n')
