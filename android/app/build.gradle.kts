@@ -19,8 +19,8 @@ android {
         applicationId = "app.multichess.android"
         minSdk = 28                      // Android 9
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // one APK per CPU type, so a phone gets one Stockfish (about 100 MB) instead of two
