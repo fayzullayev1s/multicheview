@@ -1,0 +1,7 @@
+{
+ "welcome.sub": "Enter your chess.com username. Your games load here, and you review any of them with Stockfish, one at a time, right on your phone.",
+ "welcome.privacy": "Only your public games are read. Nothing is uploaded; analysis runs on your phone.",
+ "job.sub": "{engine} is analyzing every move on your phone.",
+ "set.explorer_d": "Asks the Lichess masters database how long a line is still theory. Results are cached on this phone.",
+ "set.token_d": "Only needed if Lichess asks for a login. Create a free personal token on lichess.org; it stays on this phone."
+}

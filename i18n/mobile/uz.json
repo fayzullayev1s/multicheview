@@ -1,0 +1,7 @@
+{
+ "welcome.sub": "chess.com foydalanuvchi nomingizni kiriting. O‘yinlaringiz shu yerga yuklanadi va ularni to‘g‘ridan-to‘g‘ri telefoningizda Stockfish orqali birma-bir tahlil qilishingiz mumkin.",
+ "welcome.privacy": "Faqat ommaviy o‘yinlaringiz o‘qiladi. Hech narsa yuklanmaydi; tahlil telefoningizda amalga oshiriladi.",
+ "job.sub": "{engine} telefoningizda har bir yurishni tahlil qilmoqda.",
+ "set.explorer_d": "Lichess ustalar bazasidan chiziq qancha vaqt nazariya ekanini so‘raydi. Natijalar shu telefonda saqlanadi.",
+ "set.token_d": "Faqat Lichess kirishni talab qilsa kerak. lichess.org da bepul shaxsiy token yarating; u shu telefonda qoladi."
+}

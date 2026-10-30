@@ -25,7 +25,8 @@ def pieces():
     return out
 
 
-def translations():
+def translations(mobile=False):
+    """mobile: i18n/mobile/<lang>.json replaces the few texts that say "computer" where the phone build means the phone."""
     coach = json.loads(read("i18n", "coach_en.json"))
     langs = {}
     for f in sorted(os.listdir(os.path.join(HERE, "i18n"))):
@@ -35,6 +36,8 @@ def translations():
             extra = os.path.join(HERE, "i18n", f"coach_{code}.json")
             if os.path.exists(extra):
                 data = {**json.loads(read("i18n", f"coach_{code}.json")), **data}
+            if mobile and os.path.exists(os.path.join(HERE, "i18n", "mobile", f)):
+                data.update(json.loads(read("i18n", "mobile", f)))
             langs[code] = data
     langs["en"] = {**coach, **langs.get("en", {})}
     return langs
@@ -52,7 +55,7 @@ def main(mobile=False, out=None):
     js = "\n".join(read(*f) for f in files)
     if mobile:
         js = js.replace("/*__COACH_EN__*/null", read("i18n", "coach_en.json").strip())
-    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(), ensure_ascii=False))
+    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(mobile), ensure_ascii=False))
     html = read("ui", "shell.html")
     css = read("ui", "styles.css")
     html = html.replace("/*__CSS__*/", css + light_css(css)).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
