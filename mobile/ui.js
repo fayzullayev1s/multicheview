@@ -5,13 +5,11 @@
 document.documentElement.classList.add("mobile");
 
 const MUI = {
-  // the play button's knight: the Cburnett knight of the built-in piece set (CC BY-SA 3.0 / GPL-2.0+, see THIRD_PARTY.md),
-  // white with dark-green lines; the viewBox is its outline's box, so it sits in the middle of the round button
-  knight: '<svg viewBox="5 6 34.5 34.5" aria-hidden="true"><g fill="#fff" stroke="#2e4a16" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/>' +
-    '<path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3"/>' +
-    '<path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z" fill="#2e4a16"/>' +
-    '<path d="M15 15.5a.5 1.5 0 1 1-1 0 .5 1.5 0 1 1 1 0z" transform="matrix(.866 .5 -.5 .866 9.693 -5.173)" fill="#2e4a16"/></g></svg>',
+  // the play button's knight: our own flat drawing (body, mane strip, base), white; the viewBox centres it in the round button
+  knight: '<svg viewBox="-6 1.5 100 100" aria-hidden="true"><g fill="#fff">' +
+    '<path d="M24 77C25.5 66 33 58 42.5 52.5C37 55 30 57.5 22.5 60C15.5 62.5 7 61 6.5 55C6 50 9 46 13.5 41.5C19.5 35 25 27.5 29.5 20.5L31.5 8C36 10 39.5 13.5 42 17.5C56 18.5 68 29.5 70 45.5C71 57 71 67 71 77Z"/>' +
+    '<path d="M46.5 9C66 10 80 24.5 81.5 44.5C82.3 55 81.3 64 78.5 73C77 63 76.3 54.5 75.5 46C74 31 63 18 47 15Z"/>' +
+    '<path d="M23.5 81H76.5A5.5 5.5 0 0 1 82 86.5V92A3 3 0 0 1 79 95H21A3 3 0 0 1 18 92V86.5A5.5 5.5 0 0 1 23.5 81Z"/></g></svg>',
   // line icons, all drawn to the same 24×24 box and stroke so they read as one size
   ic: {
     hist: "M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 3.5v5h5M12 8v4.5l3 2",

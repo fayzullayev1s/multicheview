@@ -34,7 +34,7 @@ html.mobile .page { max-width: none; padding: 6px 16px 120px; }
 .mfab { position: relative; z-index: 1; width: 68px; height: 68px; border-radius: 50%; flex: none; padding: 0; cursor: pointer; margin-top: -34px;
   background: var(--m-ac); color: #fff; border: 5px solid var(--bg); display: flex; align-items: center; justify-content: center;
   box-shadow: 0 6px 16px rgba(0,0,0,.35); transition: box-shadow .25s; -webkit-tap-highlight-color: transparent; }
-.mfab svg { width: 40px; height: 40px; display: block; margin: auto; }
+.mfab svg { width: 44px; height: 44px; display: block; margin: auto; }
 .mfab.on { box-shadow: 0 0 0 4px rgba(93,138,50,.4), 0 6px 16px rgba(0,0,0,.35); }
 
 /* ---------------- bottom sheet (practice modes, history filters) */
