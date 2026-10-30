@@ -5,8 +5,9 @@
 document.documentElement.classList.add("mobile");
 
 const MUI = {
-  // the play button's knight: our own flat drawing (body, mane strip, base), white; the viewBox centres it in the round button
-  knight: '<svg viewBox="-6 1.5 100 100" aria-hidden="true"><g fill="#fff">' +
+  // the play button's knight: our own flat drawing (body, mane strip, base), white.
+  // The viewBox centres it optically, not by its box: the heavy base and mane pull the eye down-right, so it sits a little up-left.
+  knight: '<svg viewBox="-4.05 3.5 100 100" aria-hidden="true"><g fill="#fff">' +
     '<path d="M24 77C25.5 66 33 58 42.5 52.5C37 55 30 57.5 22.5 60C15.5 62.5 7 61 6.5 55C6 50 9 46 13.5 41.5C19.5 35 25 27.5 29.5 20.5L31.5 8C36 10 39.5 13.5 42 17.5C56 18.5 68 29.5 70 45.5C71 57 71 67 71 77Z"/>' +
     '<path d="M46.5 9C66 10 80 24.5 81.5 44.5C82.3 55 81.3 64 78.5 73C77 63 76.3 54.5 75.5 46C74 31 63 18 47 15Z"/>' +
     '<path d="M23.5 81H76.5A5.5 5.5 0 0 1 82 86.5V92A3 3 0 0 1 79 95H21A3 3 0 0 1 18 92V86.5A5.5 5.5 0 0 1 23.5 81Z"/></g></svg>',
