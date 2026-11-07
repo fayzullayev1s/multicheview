@@ -60,7 +60,7 @@ const MoveFX = {
 const Board = (() => {
   const el = $("board"), sqL = $("sqs"), pcL = $("pcs"), arL = $("arrows"), uaL = $("uarrows"), bdL = $("badges");
   let o = { fen: Chess.START, flip: false, hl: {}, arrows: [], badge: null }, pos = P0(Chess.START), key = "";
-  let inter = null, sel = null, drag = null, rdown = null, promoOpen = null, lastAltKey = false;
+  let inter = null, sel = null, drag = null, rdown = null, promoOpen = null, lastAltKey = false, fresh = false;
   let uArrows = [], uMarks = {};
   const UCOL = { o: "rgb(255,170,0)", g: "rgb(130,190,70)", b: "rgb(72,162,255)", r: "rgb(240,72,60)" };      // drawn at 62% opacity as one group (see drawUser)
   const UMARK = { o: "rgba(235,97,80,.8)", g: "rgba(130,190,70,.8)", b: "rgba(72,162,255,.8)", r: "rgba(235,97,80,.8)" };
@@ -76,27 +76,32 @@ const Board = (() => {
     const k = o.fen.split(" ")[0] + o.flip;
     if (k !== key) { uArrows = []; uMarks = {}; key = k; }
     sel = null; closePromo();
-    drawSquares();
+    fresh = !!o.anim; drawSquares(); fresh = false;          // only a new move's squares fade in (arcade), not every redraw
     let ph = "";
     pos.b.forEach((c, i) => {
       if (!c) return; const f = i & 7, r = i >> 3, [x, y] = o.flip ? [7 - f, 7 - r] : [f, r];
       ph += `<div class="pc" data-sq="${Chess.name(i)}" style="background-image:url(${pieceSrc(c)});transform:translate(${x * 100}%,${y * 100}%)"></div>`;
     });
-    if (o.captured && o.anim && ANIM_MS[Settings.anim] && !MoveFX.on(Settings.anim)) {      // dynamic / arcade draw their own capture
+    // dropped: the hand already carried the piece there, so it does not slide again; dynamic / arcade still draw the streak behind it
+    const slide = o.anim && ANIM_MS[Settings.anim] && !o.dropped;
+    if (o.captured && slide && !MoveFX.on(Settings.anim)) {      // dynamic / arcade draw their own capture
       const [x, y] = cell(o.captured.sq);
       ph += `<div class="pc fade" style="background-image:url(${pieceSrc(o.captured.piece)});--t:translate(${x * 100}%,${y * 100}%);transform:var(--t)"></div>`;
     }
     pcL.innerHTML = ph;
     el.classList.toggle("arc-b", pos.white);                 // arcade colours the last move by who made it: blue White, red Black
-    if (o.anim && ANIM_MS[Settings.anim]) o.anim.forEach(({ from, to }, n) => {
+    if (o.anim && ANIM_MS[Settings.anim] && (slide || MoveFX.on(Settings.anim))) o.anim.forEach(({ from, to }, n) => {
       const pe = pcL.querySelector(`.pc[data-sq="${to}"]:not(.fade)`); if (!pe) return;
-      const [fx, fy] = cell(from), [tx, ty] = cell(to);
-      pe.style.transition = "none"; pe.style.transform = `translate(${fx * 100}%,${fy * 100}%)`; pe.style.zIndex = 5;
-      pe.getBoundingClientRect();
-      pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`; pe.classList.add("moving");
-      setTimeout(() => { pe.style.zIndex = ""; pe.classList.remove("moving"); }, ANIM_MS[Settings.anim] + 30);
+      const [fx, fy] = cell(from), [tx, ty] = cell(to), ms = ANIM_MS[Settings.anim];
+      if (!o.dropped || n > 0) {                              // a dropped piece is already where the hand left it (a castling rook still slides)
+        pe.style.transition = "none"; pe.style.transform = `translate(${fx * 100}%,${fy * 100}%)`; pe.style.zIndex = 5;
+        pe.getBoundingClientRect();
+        pe.style.transition = ""; pe.style.transform = `translate(${tx * 100}%,${ty * 100}%)`;
+      }
+      pe.classList.add("moving");
+      setTimeout(() => { pe.style.zIndex = ""; pe.classList.remove("moving"); }, ms + 30);
       const c = pos.b[Chess.parseSq(to)];
-      MoveFX.play(el, { a: [fx, fy], b: [tx, ty], ms: ANIM_MS[Settings.anim], style: Settings.anim, white: !!c && c === c.toUpperCase(), src: c && pieceSrc(c),
+      MoveFX.play(el, { a: [fx, fy], b: [tx, ty], ms, style: Settings.anim, white: !!c && c === c.toUpperCase(), src: c && pieceSrc(c),
         cap: n === 0 && o.captured ? { at: cell(o.captured.sq), src: pieceSrc(o.captured.piece) } : null });
     });
     arL.innerHTML = o.arrows.map((a) => arrow(a.from, a.to, a.color, a.op)).join("");
@@ -117,6 +122,7 @@ const Board = (() => {
       const f = o.flip ? 7 - x : x, r = o.flip ? 7 - y : y, i = r * 8 + f, s = Chess.name(i);
       const marks = o.hl[s] || [], tint = marks.find((m) => m.startsWith("tint:"));
       const cls = ["sq", (f + r) % 2 === 0 ? "l" : "d"].concat(marks.filter((m) => !m.startsWith("tint:")));
+      if (fresh && cls.includes("last")) cls.push("fresh");
       if (sel === s) cls.push("sel");
       if (s === chk) cls.push("check");
       if (tg.includes(s) && Settings.legalMoves !== false) cls.push(pos.b[i] ? "cap" : "dot");

@@ -345,8 +345,16 @@ const GET = {
   "/api/played": () => Store.json("played.json", []),
   "/api/job": (q) => { const j = MOBILE.jobs.get(q.get("id") || ""); if (!j) throw new ApiError("unknown job", 404); return jcopy(j); },
   "/api/pieces": () => listPieceSets(),
-  "/api/backgrounds": () => ({ scenes: MOBILE.assets.scenes, custom: Store.exists("background.jpg") }),
+  "/api/backgrounds": () => { const customs = customBgIds(); return { scenes: MOBILE.assets.scenes, custom: customs.length > 0, customs }; },
 };
+
+// your own background photos, as on the computer: custom-backgrounds/<id>.jpg, and the older single background.jpg as id "0"
+const customBgFile = (id) => id === "0" ? "background.jpg" : /^[a-z0-9]{1,16}$/.test(id) ? "custom-backgrounds/" + id + ".jpg" : null;
+function customBgIds() {
+  const ids = Store.exists("background.jpg") ? ["0"] : [];
+  return ids.concat(Store.list("custom-backgrounds").filter((f) => /^[a-z0-9]{1,16}\.jpg$/.test(f)).map((f) => f.slice(0, -4))
+    .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)));
+}
 
 const POST = {
   "/api/analyse": (p) => mAnalyse(p.fen, p.multipv ?? 3, p.ms ?? 400, !!p.live),
@@ -364,10 +372,12 @@ const POST = {
   "/api/background": (p) => {
     const [head, b64] = String(p.data || "").split(",");
     if (!head.startsWith("data:image/jpeg") || !b64 || b64.length > 12000000) throw new Error("Send a JPEG under 9 MB.");
-    if (!Store.writeBase64("background.jpg", b64)) throw new Error("Could not save the photo.");
-    return { ok: true };
+    if (customBgIds().length >= 24) throw new Error("You have 24 photos already: delete one first.");
+    const id = Date.now().toString(36);
+    if (!Store.writeBase64(customBgFile(id), b64)) throw new Error("Could not save the photo.");
+    return { ok: true, id, customs: customBgIds() };
   },
-  "/api/background-delete": () => { Store.remove("background.jpg"); return { ok: true }; },
+  "/api/background-delete": (p) => { const f = customBgFile(String(p.id ?? "0")); if (f) Store.remove(f); return { ok: true, customs: customBgIds() }; },
   "/api/pull": async (p) => {
     const user = DB.config().username;
     if (!user) throw new Error("Set your chess.com username first.");

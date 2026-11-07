@@ -48,8 +48,19 @@ function morphNode(x, y) {
 // ================================================================== i18n
 const Settings = Object.assign({ lang: null, theme: "green", pieces: "classic", coords: true, anim: "normal", engine: true, arrows: true, guessMine: true,
   liveFeedback: true, playEval: true, legalMoves: true, premoves: true, autoQueen: false, confirmResign: true, autoUpdate: true,
-  moveMethod: "both", resultAnim: true, celebration: "confetti", animLast: "normal", customBoard: null, presets: [],
+  moveMethod: "both", resultAnim: true, celebration: "confetti", animLast: "normal", customBoards: [], presets: [],
   darkMode: true, showRatings: true, showStreaks: true, postGame: true, pieceIcons: true, sidebar: null }, store.get("settings", {}));
+// Older versions kept one custom board ("custom") and one photo ("custom"); now there may be several of each, named "custom:<id>".
+// The old photo is the one with id "0".
+(function migrateCustomLooks() {
+  if (Settings.customBoard && !(Settings.customBoards || []).length) Settings.customBoards = [{ id: "1", l: Settings.customBoard.l, d: Settings.customBoard.d }];
+  if (!Array.isArray(Settings.customBoards)) Settings.customBoards = [];
+  delete Settings.customBoard;
+  const board = (k) => k === "custom" ? (Settings.customBoards[0] ? "custom:" + Settings.customBoards[0].id : "green") : k;
+  const bg = (k) => k === "custom" ? "custom:0" : k;
+  Settings.theme = board(Settings.theme); Settings.bg = bg(Settings.bg);
+  (Settings.presets || []).forEach((p) => { p.theme = board(p.theme); p.bg = bg(p.bg); });
+})();
 if (!Settings.lang || !I18N[Settings.lang]) Settings.lang = I18N[(navigator.language || "en").slice(0, 2)] ? (navigator.language || "en").slice(0, 2) : "en";
 const PIECE_EXT = {};            // set name -> "svg" | "png" (custom sets may be PNG); filled from /api/pieces
 const PIECE_VER = {};            // set name -> version; in the address it lets the browser keep the images (see trainer.py)
@@ -148,7 +159,8 @@ const hexRGB = (c) => /^#[0-9a-f]{8}$/i.test(c || "") ? c.slice(0, 7) : c;
 const hexAlpha = (c) => /^#[0-9a-f]{8}$/i.test(c || "") ? parseInt(c.slice(7), 16) / 255 : 1;
 const withAlpha = (c, a) => a >= 1 ? hexRGB(c) : hexRGB(c) + Math.round(Math.max(0, a) * 255).toString(16).padStart(2, "0");
 function themeDef(k) {
-  if (k === "custom" && Settings.customBoard) return [Settings.customBoard.l, Settings.customBoard.d];
+  const cb = k && k.startsWith("custom:") && (Settings.customBoards || []).find((b) => "custom:" + b.id === k);
+  if (cb) return [cb.l, cb.d];
   return THEMES_BOARD[k] || THEMES_BOARD.green;
 }
 const BACKGROUNDS = {
@@ -157,12 +169,14 @@ const BACKGROUNDS = {
   sunset: "linear-gradient(160deg, #35203a, #7a3b2e 60%, #b8703a)", slate: "linear-gradient(160deg, #2c3e50, #161f28)",
   walnut: "repeating-linear-gradient(97deg, #3b2716 0 14px, #45301b 14px 23px, #33210f 23px 41px)",
 };
+// one of your own photos; ids are upload times, so each address is one picture for good (the old photo "0" carries a version)
+const customBgUrl = (id) => `/api/background?id=${id}&v=${id === "0" ? Settings.bgVer || 0 : id}`;
 let lastLook = null;              // theme / pieces / background as last applied, to crossfade only real changes
 function applySettings() {
-  const look = [Settings.theme, JSON.stringify(Settings.customBoard), Settings.pieces, Settings.bg, Settings.bgVer].join("|");
+  const look = [Settings.theme, JSON.stringify(Settings.customBoards), Settings.pieces, Settings.bg, Settings.bgVer].join("|");
   if (lastLook && lastLook !== look) {
     const [ot, oc, op, ob, ov] = lastLook.split("|");
-    if (ot !== Settings.theme || oc !== JSON.stringify(Settings.customBoard) || op !== Settings.pieces) crossfadeBoard();
+    if (ot !== Settings.theme || oc !== JSON.stringify(Settings.customBoards) || op !== Settings.pieces) crossfadeBoard();
     if (ob !== Settings.bg || ov !== String(Settings.bgVer)) crossfadeBackground();
   }
   lastLook = look;
@@ -179,8 +193,8 @@ function applySettings() {
   b.classList.toggle("anim-arcade", Settings.anim === "arcade");
   b.classList.toggle("blind", Settings.pieces === "blindfold");
   const bg = $("bgLayer"), key = Settings.bg || "none";
-  bg.style.background = key === "custom" ? `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
-  bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key === "custom" ? Settings.bgBlur ?? 0 : 0) + "px");
+  bg.style.background = key.startsWith("custom:") ? `url(${customBgUrl(key.slice(7))}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
+  bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key.startsWith("custom:") ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
   document.body.classList.toggle("light", Settings.darkMode === false);
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
@@ -217,13 +231,13 @@ const signed = (cp, mate) => (mate != null ? (mate > 0 ? "+" : "−") + "M" + Ma
 // ================================================================== positions + motion
 const posCache = new Map();
 function P0(fen) { let p = posCache.get(fen); if (!p) { if (posCache.size > 800) posCache.clear(); p = new Position(fen); posCache.set(fen, p); } return p; }
-function motion(pos, m, reverse) {           // pos = position before move m
+function motion(pos, m, reverse, dropped) {  // pos = position before move m; dropped = the hand carried the piece (the board then only draws the effects)
   const list = [{ from: Chess.name(m.from), to: Chess.name(m.to) }];
   if (m.castle) { const row = m.from & ~7, rf = m.castle === "k" ? row + 7 : row, rt = m.castle === "k" ? row + 5 : row + 3; list.push({ from: Chess.name(rf), to: Chess.name(rt) }); }
   if (reverse) return { anim: list.map((x) => ({ from: x.to, to: x.from })), captured: null };
   let captured = null;
   if (m.capture) { const c = m.ep ? (m.from & ~7) + (m.to & 7) : m.to; captured = { sq: Chess.name(c), piece: pos.b[c] }; }
-  return { anim: list, captured };
+  return dropped ? { anim: list, captured, dropped: true } : { anim: list, captured };
 }
 function moveSound(pos, m) {
   if (m.castle) return "castle";

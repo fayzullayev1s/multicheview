@@ -93,7 +93,7 @@ function playMove(m, dropped, byBot) {
   PL.moves.push({ uci: pos.uci(m), san, fen: next.fen(), w: pos.white, clk: PL.clock ? Math.round(PL.clock[mover] * 10) / 10 : null });
   PL.pos = next; PL.keys.push(next.key());
   evaluatePly(PL.moves.length);
-  showPlay(dropped ? null : motion(pos, m), moveSound(pos, m));
+  showPlay(motion(pos, m, false, dropped), moveSound(pos, m));
   const st = next.status();
   if (st) return endGame(st.result, st.reason);
   if (PL.keys.filter((k) => k === next.key()).length >= 3) return endGame("1/2-1/2", "repetition");
@@ -194,7 +194,7 @@ function playPanel() {
   if (PL.state === "setup") {
     return coach(`<div class="head"><span class="t"><b>${t("play.new")}</b></span></div><p>${t("play.new_sub")}</p>`) +
       `<div class="lvl"><div class="lv"><span class="small muted">${t("play.strength")}</span><span><b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span></span></div><input type="range" min="1" max="${API.levels.length || 10}" value="${PL.level}" data-pl="level"></div>` +
-      `<div><div class="small muted" style="margin-bottom:6px">${t("play.i_play")}</div><div class="seg">` + ["white", "random", "black"].map((c) => `<button class="btn${PL.color === c ? " on" : ""}" data-pl-color="${c}">${c === "white" ? "♔ " : c === "black" ? "♚ " : "⚀ "}${t("color." + c)}</button>`).join("") + "</div></div>" +
+      `<div><div class="small muted" style="margin-bottom:6px">${t("play.i_play")}</div><div class="seg">` + ["white", "random", "black"].map((c) => `<button class="btn${PL.color === c ? " on" : ""}" data-pl-color="${c}">${plColorIcon(c)}${t("color." + c)}</button>`).join("") + "</div></div>" +
       `<div><div class="small muted" style="margin-bottom:6px">${t("play.time")}</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(4,1fr)">` + Object.keys(TCS).map((k) => `<button class="btn sm${PL.tc === k ? " on" : ""}" data-pl-tc="${k}">${k === "none" ? t("play.no_clock") : k}</button>`).join("") + "</div></div>" +
       `<div class="setrow"><div><div class="k">${t("set.live_feedback")}</div><div class="d">${t("set.live_feedback_d")}</div></div><label class="sw2"><input type="checkbox" data-set="liveFeedback"${Settings.liveFeedback ? " checked" : ""}><span></span></label></div>` +
       `<div class="setrow"><div><div class="k">${t("set.play_eval")}</div></div><label class="sw2"><input type="checkbox" data-set="playEval"${Settings.playEval ? " checked" : ""}><span></span></label></div>`;
@@ -214,4 +214,10 @@ function playPanel() {
     h += `<div class="actions"><button class="btn" data-act="rematch">${t("play.rematch")}</button><button class="btn" data-act="newgame">${t("play.newgame")}</button></div>`;
   }
   return h + `<div class="mwrap" id="mwrap">${playMovesHTML()}</div>`;
+}
+
+// White / Random / Black: the king drawn as a picture (the ♔ ♚ ⚀ characters came out tiny in the macOS font); Random is half of each
+function plColorIcon(c) {
+  const k = (ch, cls = "") => `<i class="${cls}" style="background-image:url(${PIECES[ch]})"></i>`;
+  return `<span class="pl-ic">${c === "white" ? k("K") : c === "black" ? k("k") : k("K", "lh") + k("k", "rh")}</span>`;
 }

@@ -400,10 +400,10 @@ function countUp() {
 function onExploreMove(uci, m, dropped) {
   stopAuto();
   const g = R.g, fen = currentFen(), pos = P0(fen), san = pos.san(m), next = pos.play(m);
-  if (App.mode === "review" && R.k < g.plies.length && g.plies[R.k].uci === uci) { R.k++; showReview(dropped ? null : motion(pos, m), moveSound(pos, m)); return; }
+  if (App.mode === "review" && R.k < g.plies.length && g.plies[R.k].uci === uci) { R.k++; showReview(motion(pos, m, false, dropped), moveSound(pos, m)); return; }
   if (!X.on) { X.on = true; X.baseK = R.k; X.line = []; X.i = 0; }
   X.line = X.line.slice(0, X.i).concat([{ uci, san, fen: next.fen() }]); X.i++;
-  showExplore(dropped ? null : motion(pos, m), moveSound(pos, m));
+  showExplore(motion(pos, m, false, dropped), moveSound(pos, m));
 }
 function exploreEval() { const fen = currentFen(), tp = liveTop(fen); if (tp) setEval(tp.cp, tp.mate, Board.flip, false); }
 function exploreCls() {

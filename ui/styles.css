@@ -246,6 +246,10 @@ select { width: 100%; background: var(--raise); color: var(--text); border: 0; b
 .toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; cursor: pointer; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .seg .btn { padding: 9px 4px; font-size: 13.5px; }
+.seg .btn:has(.pl-ic) { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pl-ic { position: relative; width: 22px; height: 22px; flex: none; }
+.pl-ic i { position: absolute; inset: 0; background-size: 100%; background-repeat: no-repeat; }
+.pl-ic .lh { clip-path: inset(0 50% 0 0); } .pl-ic .rh { clip-path: inset(0 0 0 50%); }
 .lvl { display: grid; gap: 6px; }
 .lvl input[type=range] { width: 100%; accent-color: var(--green); }
 .lvl .lv { display: flex; justify-content: space-between; align-items: baseline; }
@@ -351,6 +355,24 @@ body.side-mini .side .lbl, body.side-mini .side .logo span, body.side-mini .side
 .hdate { color: var(--muted); font-size: 13px; font-weight: 600; text-align: right; }
 .revbtn { justify-self: center; }
 .revbtn .bar { width: 100%; }
+/* Game History on the computer: the list scrolls in its own box with a scrollbar you can grab; page buttons under it */
+.hlist.hscroll { overflow-y: auto; }
+.hlist.hscroll::-webkit-scrollbar { width: 10px; }
+.hlist.hscroll::-webkit-scrollbar-track { background: transparent; }
+.hlist.hscroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .22); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+.hlist.hscroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .36); }
+body.light .hlist.hscroll::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, .25); }
+@supports not selector(::-webkit-scrollbar) { .hlist.hscroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .28) transparent; } }
+.hpager { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.hp-n { min-width: 38px; height: 38px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--panel); color: var(--text); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; font-variant-numeric: tabular-nums; transition: background .12s; }
+.hp-n:hover:not(:disabled) { background: var(--raise); }
+.hp-n.on { background: var(--green, #81b64c); color: #fff; }
+.hp-n:disabled { opacity: .35; cursor: default; }
+.hp-arr { font-size: 22px; line-height: 1; }
+.hp-gap { color: var(--muted); padding: 0 2px; }
+.hp-go { display: flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--muted); font-size: 14px; }
+.hp-go input { width: 64px; height: 38px; border-radius: 8px; border: 1px solid var(--line, #3a3734); background: var(--panel); color: var(--text); font: inherit; font-weight: 700; text-align: center; }
+.hp-go span { white-space: nowrap; }
 .hmore { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; gap: 8px; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 .offl { font-size: 12.5px; color: #e8b14a; font-weight: 700; }
@@ -2311,6 +2333,8 @@ button[data-act="resign"].confirming {
 .pfoot .nav[hidden] { display: none; }
 .sum-adv-ic { width: 24px; height: 24px; }
 
+/* A block that scrolls on its own keeps the wheel when it reaches its end: the page behind it does not start scrolling too. */
+.pbody, .pbody.split .mwrap, .set-content, .ap-list, .acc-pop-list, .hscroll, .msheet { overscroll-behavior: contain; }
 /* no visible scrollbar on the page itself, Game History and Settings (scrolling by wheel / trackpad / touch still works) */
 html, body, .main, .page, .set-content { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, .main::-webkit-scrollbar, .page::-webkit-scrollbar, .set-content::-webkit-scrollbar { display: none; width: 0; height: 0; }
@@ -2406,13 +2430,15 @@ body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }
   animation: mfx-burst .6s cubic-bezier(.33, 1, .68, 1) forwards; }
 @keyframes mfx-burst { from { transform: scale(.35); } 55% { opacity: 1; } to { transform: scale(1.12); opacity: 0; } }
 .mfx-glow { background: rgba(255, 96, 60, .6); animation: mfx-fade .9s ease-out forwards; }
-/* arcade: the moving piece glows, and the last move is outlined instead of filled */
+/* arcade: the moving piece glows, and the last move's squares are tinted the mover's colour (blue White, red Black) */
 .board.anim-arcade .pc.moving { filter: drop-shadow(0 0 calc(var(--bs) * .008) rgba(70, 205, 255, .95)); }
 .board.anim-arcade.arc-b .pc.moving { filter: drop-shadow(0 0 calc(var(--bs) * .008) rgba(255, 72, 82, .95)); }
-.board.anim-arcade .sq.last::after { background: none; box-shadow: inset 0 0 0 calc(var(--bs) * .0045) rgba(70, 205, 255, .95); }
-.board.anim-arcade.arc-b .sq.last::after { box-shadow: inset 0 0 0 calc(var(--bs) * .0045) rgba(255, 72, 82, .95); }
+.board.anim-arcade .sq.last::after { background: rgba(70, 205, 255, .34); }
+.board.anim-arcade.arc-b .sq.last::after { background: rgba(255, 72, 82, .34); }
+.board.anim-arcade .sq.last.fresh::after { animation: arc-last .45s ease-out; }       /* a new move's squares fade in; re-drawing them (a click) does not */
+@keyframes arc-last { from { opacity: 0; } }
 .ap-demo .dpc.arc { filter: drop-shadow(0 0 4px rgba(255, 72, 82, .95)); }
-.ap-demo.anim-arcade .dsq.hl::after { background: none; box-shadow: inset 0 0 0 2px rgba(255, 72, 82, .95); }
+.ap-demo.anim-arcade .dsq.hl::after { background: rgba(255, 72, 82, .34); animation: arc-last .45s ease-out; }
 /* game result: winner's king glows, loser's king tips over, a draw rings both kings */
 .fx-ring { position: absolute; width: 12.5%; height: 12.5%; pointer-events: none; z-index: 1; border-radius: 50%; animation: fxring 1.4s ease-in-out 3; }
 .fx-ring.win { background: radial-gradient(circle, rgba(255, 214, 64, .95) 0%, rgba(255, 190, 40, .55) 40%, rgba(255, 190, 40, 0) 72%); }
@@ -2449,7 +2475,12 @@ body.has-bg .toast { background: rgb(27 26 24 / max(var(--ui-a, 1), .9)); }
 .ap-check { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--green); display: grid; place-items: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
 .ap-bt-custom { border: 2px dashed #5a5754; }
 .ap-bt-plus { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 26px; font-weight: 300; }
-.ap-bt-pen { position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font-size: 11px; line-height: 18px; }
+.ap-bt-pen { position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+/* one of your own boards: the tile picks it, the pencil (its own button, over the tile's corner) edits it */
+.ap-bt-wrap { position: relative; }
+.ap-bt-wrap .ap-bt { width: 100%; border: 0; }
+.ap-bt-wrap .ap-bt-pen { z-index: 2; cursor: pointer; width: 20px; height: 20px; line-height: 20px; transition: background .12s, transform .12s; }
+.ap-bt-wrap .ap-bt-pen:hover { background: var(--green); transform: scale(1.1); }
 .ap-pgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .set-pc-blind { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .ap-bglist { display: grid; gap: 8px; }

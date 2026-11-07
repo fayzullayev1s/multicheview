@@ -29,12 +29,22 @@ const CB_PALETTE = ["#ebecd0", "#739552", "#f0d9b5", "#b58863", "#dee3e6", "#8ca
   "#fdeef2", "#e591a3", "#c9474e", "#2e2c2b", "#4b5563", "#1f2937", "#d9eeea", "#3f8f86", "#ffffff", "#000000"];
 
 let apTab = store.get("apTab", "boards");
-let apCB = null;        // custom board being edited: { l, d, sel }
+let apCB = null;        // custom board being edited: { id (null for a new one), l, d, sel }
 let apPE = null;        // preset being edited: { id, name, theme, pieces, bg }
 
 const prettySet = (s) => s === "classic" ? t("set.pieces_classic") : s === "blindfold" ? t("ap.blindfold") : s.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-const boardName = (k) => k === "custom" ? t("ap.custom") : t("theme_b." + k);
-const bgName = (k) => k.startsWith("scene:") ? t("bg.scene." + k.slice(6)) : t("bg." + k);
+// your own boards and photos are numbered in the order they were added: "Custom 1", "Custom 2", ...
+const customBoardKeys = () => (Settings.customBoards || []).map((b) => "custom:" + b.id);
+const customBgKeys = () => (cachedCustomBgs || []).map((id) => "custom:" + id);
+function boardName(k) {
+  if (k === "custom") return t("ap.custom");
+  if (k.startsWith("custom:")) return t("ap.custom") + " " + (customBoardKeys().indexOf(k) + 1 || "");
+  return t("theme_b." + k);
+}
+function bgName(k) {
+  if (k.startsWith("custom:")) return t("bg.custom") + " " + (customBgKeys().indexOf(k) + 1 || "");
+  return k.startsWith("scene:") ? t("bg.scene." + k.slice(6)) : t("bg." + k);
+}
 const presetName = (p) => p.name || t("preset." + p.id);
 const hasSet = (s) => s === "classic" || s === "blindfold" || (cachedPieceSets || []).includes(s);
 function apScenes() {
@@ -43,7 +53,7 @@ function apScenes() {
 }
 function bgCss(k, thumb) {
   if (!k || k === "none") return "var(--bg)";
-  if (k === "custom") return `url(/api/background?v=${Settings.bgVer || 0}) center/cover no-repeat`;
+  if (k.startsWith("custom:")) return `url(${customBgUrl(k.slice(7))}) center/cover no-repeat`;
   if (k.startsWith("scene:")) return `url(/backgrounds/${k.slice(6)}${thumb ? "-t" : ""}.jpg) center/cover no-repeat`;
   return BACKGROUNDS[k] || "var(--bg)";
 }
@@ -119,10 +129,14 @@ function apBoardsHTML() {
       [0, 1, 1, 0].map((dk) => `<i style="${sqStyle(k, dk)}"></i>`).join("") + (on ? checkIcon() : "") + "</button>";
   };
   let h = BOARD_ORDER.map(tile).join("");
-  const cb = Settings.customBoard, on = Settings.theme === "custom";
-  h += `<button class="ap-bt ap-bt-custom${on ? " on" : ""}" data-ap-cb="1" title="${esc(t("ap.cb.title"))}" aria-label="${esc(t("ap.cb.title"))}">` +
-    (cb ? [0, 1, 1, 0].map((dk) => `<i style="background:${swatchBg(dk ? cb.d : cb.l)}"></i>`).join("") + `<span class="ap-bt-pen">✎</span>` : `<span class="ap-bt-plus">+</span>`) +
-    (on ? checkIcon() : "") + "</button>";
+  // your own boards: a tap picks one, the pencil opens it in the editor; the last tile adds another
+  h += (Settings.customBoards || []).map((cb) => {
+    const k = "custom:" + cb.id, on = Settings.theme === k, nm = esc(boardName(k));
+    return `<div class="ap-bt-wrap"><button class="ap-bt ap-bt-custom${on ? " on" : ""}" data-set-theme="${k}" title="${nm}" aria-label="${nm}">` +
+      [0, 1, 1, 0].map((dk) => `<i style="background:${swatchBg(dk ? cb.d : cb.l)}"></i>`).join("") + (on ? checkIcon() : "") + "</button>" +
+      `<span class="ap-bt-pen" data-ap-cb="${esc(cb.id)}" role="button" title="${esc(t("ap.cb.title"))}">✎</span></div>`;
+  }).join("");
+  h += `<button class="ap-bt ap-bt-custom" data-ap-cb="new" title="${esc(t("ap.cb.title"))}" aria-label="${esc(t("ap.cb.title"))}"><span class="ap-bt-plus">+</span></button>`;
   return `<div class="ap-bgrid">${h}</div>`;
 }
 const checkIcon = () => `<span class="ap-check"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
@@ -136,21 +150,22 @@ function apCustomBoardHTML() {
     <div class="ap-cb-alpha"><span>${t("ap.cb.opacity")}</span><input type="range" class="ap-alpha" min="0" max="100" step="1" value="${pct}" data-ap-cb-alpha="1" style="--a-col:${hexRGB(cur)}" aria-label="${esc(t("ap.cb.opacity"))}"><b data-ap-cb-pct="1">${pct}%</b></div>
     <div class="ap-cb-pal">${CB_PALETTE.map((c) => `<button data-ap-cb-pal="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div>
     <div class="set-row-d">${t("ap.cb.hint")}</div>
-    <div class="ap-ed-btns"><button class="btn" data-ap-cb-cancel="1">${t("cancel")}</button><button class="btn green" data-ap-cb-save="1">${t("ap.save")}</button></div>
+    <div class="ap-ed-btns">${apCB.id ? `<button class="btn" data-ap-cb-del="${esc(apCB.id)}">${t("ap.pe.delete")}</button>` : ""}<button class="btn" data-ap-cb-cancel="1">${t("cancel")}</button><button class="btn green" data-ap-cb-save="1">${t("ap.save")}</button></div>
   </div>`;
 }
 function apPiecesHTML() { return `<div class="set-piece-grid ap-pgrid">${settingsPieceSetsHTML()}</div>`; }
 function apBackgroundHTML() {
   const keys = Object.keys(BACKGROUNDS).concat(apScenes().map((s) => "scene:" + s));
   let h = keys.map((k) => `<button class="ap-bgrow${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" style="background:${bgCss(k, true)}"><span>${esc(bgName(k))}</span></button>`).join("");
-  if (Settings.bgVer) h += `<div class="ap-bgrow-wrap"><button class="ap-bgrow${Settings.bg === "custom" ? " on" : ""}" data-set-bg="custom" style="background:${bgCss("custom")}"><span>${t("bg.custom")}</span></button><span class="bgsw-del" data-bg-del="1" role="button" title="${esc(t("bg.delete"))}">✕</span></div>`;
+  h += customBgKeys().map((k) => `<div class="ap-bgrow-wrap"><button class="ap-bgrow${Settings.bg === k ? " on" : ""}" data-set-bg="${k}" style="background:${bgCss(k)}"><span>${esc(bgName(k))}</span></button>` +
+    `<span class="bgsw-del" data-bg-del="${k.slice(7)}" role="button" title="${esc(t("bg.delete"))}">✕</span></div>`).join("");
   h += `<label class="ap-bgrow ap-bgup"><span>+ ${t("bg.upload")}</span><input type="file" accept="image/*" id="bgFile" hidden></label>`;
   return `<div class="ap-bglist">${h}</div>`;
 }
 function apBackgroundSliders() {
   return `<div class="set-group ap-under">
     ${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}
-    ${Settings.bg === "custom" ? ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) : ""}
+    ${(Settings.bg || "").startsWith("custom:") ? ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) : ""}
   </div>`;
 }
 const allPresets = () => PRESETS.map((p) => Object.assign({ builtin: true }, p)).concat((Settings.presets || []).map((p) => Object.assign({}, p)));
@@ -175,9 +190,9 @@ function apPresetsHTML() {
 }
 function apPresetEditorHTML() {
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
-  const boards = BOARD_ORDER.concat(Settings.customBoard ? ["custom"] : []).map((k) => opt(k, boardName(k), apPE.theme)).join("");
+  const boards = BOARD_ORDER.concat(customBoardKeys()).map((k) => opt(k, boardName(k), apPE.theme)).join("");
   const sets = ["classic", "blindfold"].concat((cachedPieceSets || []).filter((s) => s !== "classic")).map((s) => opt(s, prettySet(s), apPE.pieces)).join("");
-  const bgs = Object.keys(BACKGROUNDS).concat(apScenes().map((s) => "scene:" + s), Settings.bgVer ? ["custom"] : []).map((k) => opt(k, bgName(k), apPE.bg)).join("");
+  const bgs = Object.keys(BACKGROUNDS).concat(apScenes().map((s) => "scene:" + s), customBgKeys()).map((k) => opt(k, bgName(k), apPE.bg)).join("");
   const mine = (Settings.presets || []).some((p) => p.id === apPE.id);
   return `<div class="ap-ed">
     <div class="ap-ed-top"><button class="ap-back" data-ap-pe-cancel="1" aria-label="${esc(t("cancel"))}">‹</button><b>${t(mine ? "ap.pe.title_edit" : "ap.pe.title")}</b></div>
@@ -307,17 +322,28 @@ function apStartDemos(root) {
 // ---- events (called from the settings click / change / input handlers in views.js); return true when handled
 function apApplyLook(L) {
   Settings.theme = L.theme; Settings.pieces = hasSet(L.pieces) ? L.pieces : "classic"; Settings.bg = L.bg;
-  if (L.bg === "custom" && !Settings.bgVer) Settings.bg = "none";
+  if (L.bg.startsWith("custom:") && cachedCustomBgs && !cachedCustomBgs.includes(L.bg.slice(7))) Settings.bg = "none";
+  if (L.theme.startsWith("custom:") && !customBoardKeys().includes(L.theme)) Settings.theme = "green";
   if (L.bg.startsWith("scene:") && cachedScenes && cachedScenes.length && !cachedScenes.includes(L.bg.slice(6))) Settings.bg = "none";
   preloadPieceSet(Settings.pieces); applySettings(); Board.refresh();
 }
 function apClick(e) {
   const tg = e.target.closest("[data-ap-tab]");
   if (tg) { apTab = tg.dataset.apTab; store.set("apTab", apTab); apCB = null; apPE = null; renderSettingsRight(); return true; }
-  if (e.target.closest("[data-ap-cb]")) {
-    const [l, d] = themeDef(Settings.theme);
-    apCB = Object.assign({ sel: "l" }, Settings.customBoard || { l, d });
+  const cbo = e.target.closest("[data-ap-cb]");
+  if (cbo) {                                               // "new" starts from the board in use; an id opens that board
+    e.stopPropagation();
+    const cb = (Settings.customBoards || []).find((b) => b.id === cbo.dataset.apCb), [l, d] = themeDef(Settings.theme);
+    apCB = cb ? { id: cb.id, l: cb.l, d: cb.d, sel: "l" } : { id: null, l, d, sel: "l" };
     renderSettingsRight(); return true;
+  }
+  const cbd = e.target.closest("[data-ap-cb-del]");
+  if (cbd) {
+    const k = "custom:" + cbd.dataset.apCbDel;
+    Settings.customBoards = (Settings.customBoards || []).filter((b) => b.id !== cbd.dataset.apCbDel);
+    if (Settings.theme === k) Settings.theme = "green";
+    (Settings.presets || []).forEach((p) => { if (p.theme === k) p.theme = "green"; });
+    apCB = null; applySettings(); Board.refresh(); renderSettingsRight(); return true;
   }
   const cs = e.target.closest("[data-ap-cb-sq]");
   if (cs) { apCB.sel = cs.dataset.apCbSq; renderSettingsRight(); return true; }
@@ -325,7 +351,9 @@ function apClick(e) {
   if (pal) { apCB[apCB.sel] = withAlpha(pal.dataset.apCbPal, hexAlpha(apCB[apCB.sel])); apSyncCB(true); return true; }
   if (e.target.closest("[data-ap-cb-cancel]")) { apCB = null; renderSettingsRight(); return true; }
   if (e.target.closest("[data-ap-cb-save]")) {
-    Settings.customBoard = { l: apCB.l, d: apCB.d }; Settings.theme = "custom"; apCB = null;
+    const list = (Settings.customBoards || []).slice(), id = apCB.id || Date.now().toString(36), i = list.findIndex((b) => b.id === id);
+    if (i >= 0) list[i] = { id, l: apCB.l, d: apCB.d }; else list.push({ id, l: apCB.l, d: apCB.d });
+    Settings.customBoards = list; Settings.theme = "custom:" + id; apCB = null;
     applySettings(); Board.refresh(); renderSettingsRight(); return true;
   }
   const pr = e.target.closest("[data-ap-preset]");

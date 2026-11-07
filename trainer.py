@@ -565,6 +565,36 @@ def all_reviews():
     return out
 
 
+# Your own background photos: data/custom-backgrounds/<id>.jpg (id = upload time in base 36, so they sort oldest first).
+# The single photo older versions kept, data/background.jpg, is the one with id "0".
+CUSTOM_BG_DIR = "custom-backgrounds"
+
+
+def base36(n):
+    s = ""
+    while True:
+        n, r = divmod(n, 36)
+        s = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + s
+        if not n:
+            return s
+
+
+def custom_bg_path(bid):
+    if bid == "0":
+        return os.path.join(STORE.root, "background.jpg")
+    if not re.fullmatch(r"[a-z0-9]{1,16}", bid or ""):
+        return None
+    return os.path.join(STORE.root, CUSTOM_BG_DIR, bid + ".jpg")
+
+
+def custom_bg_ids():
+    ids = ["0"] if os.path.exists(os.path.join(STORE.root, "background.jpg")) else []
+    d = os.path.join(STORE.root, CUSTOM_BG_DIR)
+    if os.path.isdir(d):
+        ids += sorted((f[:-4] for f in os.listdir(d) if re.fullmatch(r"[a-z0-9]{1,16}\.jpg", f)), key=lambda x: (len(x), x))
+    return ids
+
+
 def history(refresh=False):
     """Pulled games + reviewed games (+ games played in the app). Nothing is fetched here except the
     months the pulled games live in (the current month is re-checked when refresh is set)."""
@@ -594,7 +624,7 @@ def history(refresh=False):
         g["reviewing"] = g["id"] in RUNNING
     games.sort(key=lambda g: g.get("end") or 0, reverse=True)
     return {"user": user, "profile": cfg.get("profile"), "offline": STORE.offline, "games": games,
-            "pulled": len(STORE.pulled(user))}
+            "pulled": len(STORE.pulled(user)), "total": STORE.total_games(user)}
 
 
 PIECE_NAMES = [c + p for c in "wb" for p in "KQRBNP"]
@@ -779,8 +809,8 @@ class Handler(BaseHTTPRequestHandler):
             st["explorer"] = explorer.status()
             self.send_json(st)
         elif path == "/api/background":
-            bg = os.path.join(STORE.root, "background.jpg")
-            if not os.path.exists(bg):
+            bg = custom_bg_path(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", ["0"])[0])
+            if not bg or not os.path.exists(bg):
                 self.send_json({"error": "no background"}, 404)
                 return
             with open(bg, "rb") as f:
@@ -854,7 +884,8 @@ class Handler(BaseHTTPRequestHandler):
                     stem, ext = os.path.splitext(entry)
                     if ext in (".jpg", ".svg") and not stem.endswith("-t") and re.fullmatch(r"[a-z0-9-]+", stem):
                         scenes.add(stem)
-            self.send_json({"scenes": sorted(scenes), "custom": os.path.exists(os.path.join(STORE.root, "background.jpg"))})
+            customs = custom_bg_ids()
+            self.send_json({"scenes": sorted(scenes), "custom": bool(customs), "customs": customs})
         elif path.startswith("/backgrounds/"):
             m = re.fullmatch(r"^/backgrounds/([a-z0-9-]+)\.(svg|jpg)$", path)
             if not m:
@@ -969,14 +1000,18 @@ class Handler(BaseHTTPRequestHandler):
                 head, _, b64 = p.get("data", "").partition(",")
                 if not head.startswith("data:image/jpeg") or len(b64) > 12_000_000:
                     raise ValueError("Send a JPEG under 9 MB.")
-                with open(os.path.join(STORE.root, "background.jpg"), "wb") as f:
+                if len(custom_bg_ids()) >= 24:
+                    raise ValueError("You have 24 photos already: delete one first.")
+                bid = base36(int(time.time() * 1000))
+                os.makedirs(os.path.join(STORE.root, CUSTOM_BG_DIR), exist_ok=True)
+                with open(custom_bg_path(bid), "wb") as f:
                     f.write(base64.b64decode(b64))
-                self.send_json({"ok": True})
+                self.send_json({"ok": True, "id": bid, "customs": custom_bg_ids()})
             elif self.path == "/api/background-delete":
-                bg = os.path.join(STORE.root, "background.jpg")
-                if os.path.exists(bg):
+                bg = custom_bg_path(str(p.get("id", "0")))
+                if bg and os.path.exists(bg):
                     os.remove(bg)
-                self.send_json({"ok": True})
+                self.send_json({"ok": True, "customs": custom_bg_ids()})
             elif self.path == "/api/pull":
                 user = STORE.config().get("username")
                 if not user:

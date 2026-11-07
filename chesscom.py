@@ -215,6 +215,25 @@ class Store:
             cached = ["/" + f[:-5].replace("-", "/") for f in sorted(os.listdir(udir)) if re.match(r"^\d{4}-\d{2}\.json$", f)]
         return cached
 
+    def total_games(self, username):
+        """How many games the player has on chess.com, from their public stats (wins + losses + draws of every rated
+        kind). Unrated games are not in it, so it is a close count, not an exact one. Cached for an hour; None if unknown."""
+        path = os.path.join(self._udir(username), "_stats.json")
+        cached = self._read(path, None)
+        if not self.offline and (cached is None or time.time() - os.path.getmtime(path) > 3600):
+            try:
+                cached = http_json(f"https://api.chess.com/pub/player/{username.lower()}/stats")
+                self._write(path, cached)
+            except Exception:                       # unreachable: remember that for the hour too, so history doesn't wait on it every time
+                if cached is None:
+                    cached = {}
+                    self._write(path, cached)
+        if not isinstance(cached, dict):
+            return None
+        n = sum(sum(int(v.get("record", {}).get(k, 0) or 0) for k in ("win", "loss", "draw"))
+                for key, v in cached.items() if key.startswith("chess") and isinstance(v, dict))
+        return n or None
+
     def month_games(self, username, url):
         ym = "-".join(url.rstrip("/").split("/")[-2:])
         path = os.path.join(self._udir(username), ym + ".json")
@@ -236,7 +255,7 @@ class Store:
     def pull(self, username, count, skip_ids=(), only_newer=False):
         """Bring in the newest games not pulled yet. only_newer: ignore games older than the newest one we already have
         (used when opening the history, so it picks up what was played since without reaching back in time)."""
-        count = max(1, min(50, int(count)))
+        count = max(1, min(1000, int(count)))           # Game History asks for up to a few pages at once when you jump ahead
         have = self.pulled(username)
         taken = {p["id"] for p in have} | set(skip_ids)
         cut = max((p.get("end") or 0 for p in have), default=0) if only_newer else 0

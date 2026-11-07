@@ -96,7 +96,7 @@ function renderWelcome(mode) {
 
 // ================================================================== game history (like the archive page you know)
 const PAGE = 30;
-const HV = { tab: "all", tc: "all", sort: "new", q: "", shown: PAGE, exhausted: false, pulling: false };
+const HV = { tab: "all", tc: "all", sort: "new", q: "", shown: PAGE, page: 1, exhausted: false, pulling: false };
 function moreBoxHTML(list) {
   const unrevealed = Math.max(0, list.length - HV.shown);
   const canPull = (HV.tab === "all" || HV.tab === "chesscom") && !HV.q && HV.tc === "all";
@@ -147,6 +147,52 @@ async function onHistMore() {
     return pullNextBatch(true);
   }
 }
+// ---- pages (computer layout): 30 games a page. The page count comes from how many games the player has on chess.com,
+// so any page can be opened; the games a far page needs are fetched from chess.com when it is opened.
+// (The phone layout keeps its "More games" button: mobile/ui.js has its own history screen.)
+const histCanPull = () => (HV.tab === "all" || HV.tab === "chesscom") && !HV.q && HV.tc === "all" && HV.sort === "new";
+function histCount(list) {
+  if (!histCanPull() || HV.exhausted) return { total: list.length, pages: Math.max(1, Math.ceil(list.length / PAGE)) };
+  const H = LIB.history || {}, all = H.games || [], cc = all.filter((g) => g.source === "chesscom").length;
+  const ccTotal = Math.max(H.total || 0, cc), total = Math.max(list.length, HV.tab === "chesscom" ? ccTotal : ccTotal + all.length - cc);
+  // chess.com's count leaves out unrated games, so while older games may still be there, one more page is always offered
+  return { total, pages: Math.max(1, Math.ceil(Math.max(total, list.length + 1) / PAGE)) };
+}
+async function histGoPage(p) {
+  if (HV.pulling) return;
+  const { pages } = histCount(filteredGames());
+  HV.page = Math.max(1, Math.min(pages, Math.round(+p) || 1)); HV.animated = false;
+  if (filteredGames().length < HV.page * PAGE && histCanPull() && !HV.exhausted) {
+    HV.pulling = true; renderHistory(true);
+    try {
+      while (filteredGames().length < HV.page * PAGE) {
+        const j = await api("/api/pull", { count: Math.min(1000, HV.page * PAGE - filteredGames().length) });
+        LIB.history = j.history; LIB.history.stale = false;
+        if (!j.added) { HV.exhausted = true; break; }
+      }
+    } catch (e) { toast(esc(e.message)); }
+    HV.pulling = false;
+    HV.page = Math.min(HV.page, histCount(filteredGames()).pages);
+  }
+  renderHistory(true);
+}
+function pagerHTML(p, n) {
+  if (n <= 1) return "";
+  const nums = [...new Set([1, p - 2, p - 1, p, p + 1, p + 2, n])].filter((x) => x >= 1 && x <= n).sort((a, b) => a - b);
+  let h = "", prev = 0;
+  const dis = HV.pulling ? " disabled" : "";                // while a far page's games are being fetched, the buttons wait
+  for (const x of nums) { if (x - prev > 1) h += `<span class="hp-gap">…</span>`; h += `<button class="hp-n${x === p ? " on" : ""}" data-hpage="${x}"${dis}>${x}</button>`; prev = x; }
+  return `<div class="hpager"><button class="hp-n hp-arr" data-hpage="${p - 1}"${p <= 1 || HV.pulling ? " disabled" : ""} aria-label="‹">‹</button>${h}` +
+    `<button class="hp-n hp-arr" data-hpage="${p + 1}"${p >= n || HV.pulling ? " disabled" : ""} aria-label="›">›</button>` +
+    `<label class="hp-go">${t("hist.page")}<input type="number" min="1" max="${n}" value="${p}" data-hpage-in="1"${dis}><span>/ ${n}</span></label></div>`;
+}
+// the list scrolls inside its own box (the page itself has no visible scrollbar), sized to end above the page buttons
+function fitHistList() {
+  const el = document.querySelector("#page .hlist.hscroll"); if (!el || document.documentElement.classList.contains("mobile")) return;
+  const pager = document.querySelector("#page .hpager"), below = pager ? pager.offsetHeight + 14 : 0;
+  el.style.maxHeight = Math.max(260, window.innerHeight - el.getBoundingClientRect().top - below - 24) + "px";
+}
+window.addEventListener("resize", () => { if (App.route === "history") fitHistList(); });
 async function loadHistory(refresh) {
   LIB.history = await api("/api/history" + (refresh ? "?refresh=1" : ""));
   LIB.history.stale = false; return LIB.history;
@@ -231,7 +277,7 @@ async function autoSync(force) {
 setInterval(() => autoSync(false), 45000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) autoSync(false); });
 window.addEventListener("focus", () => autoSync(false));
-async function renderHistory() {
+async function renderHistory(toTop) {
   showView("vPage"); markNav("history");
   const pg = $("page");
   if (HV.syncedFor !== (LIB.config && LIB.config.username)) {
@@ -246,18 +292,25 @@ async function renderHistory() {
   const cnt = { all: all.length, chesscom: all.filter((g) => g.source === "chesscom").length, bot: all.filter((g) => g.source === "played").length, reviewed: all.filter((g) => g.reviewed).length };
   const av = prof.avatar ? `<span class="avatar" style="background-image:url(${esc(prof.avatar)})"></span>` : `<span class="avatar">${esc((H.user || "?")[0].toUpperCase())}</span>`;
   const stWin = window.scrollY || document.documentElement.scrollTop || 0;
-  const stPg = pg ? pg.scrollTop : 0;
+  const stPg = pg ? pg.scrollTop : 0, oldBox = pg.querySelector(".hlist.hscroll"), stList = oldBox ? oldBox.scrollTop : 0;
+  const cnt2 = histCount(list);
+  if (!HV.pulling) HV.page = Math.max(1, Math.min(HV.page, cnt2.pages));
+  const from = (HV.page - 1) * PAGE;
   pg.innerHTML = `<div class="hhead"><h1>${av}${t("hist.title", { user: esc(H.user) })}</h1>
       <div style="display:flex;gap:8px;align-items:center">${H.offline ? `<span class="offl">${t("hist.offline")}</span>` : ""}</div></div>
     <div class="htabs">${["all", "chesscom", "bot", "reviewed"].map((k) => `<button class="htab${HV.tab === k ? " on" : ""}" data-htab="${k}">${t("hist.tab." + k)} <span class="muted">${cnt[k]}</span></button>`).join("")}
-      <span class="small muted" style="margin-left:auto;align-self:center;padding:0 8px;white-space:nowrap">${t("hist.showing", { a: Math.min(HV.shown, list.length), b: list.length })}</span></div>
+      <span class="small muted" style="margin-left:auto;align-self:center;padding:0 8px;white-space:nowrap">${list.length ? t("hist.showing", { a: `${from + 1}–${Math.min(from + PAGE, list.length)}`, b: cnt2.total }) : ""}</span></div>
     <div class="htools">
       <select data-hv="tc">${["all", "bullet", "blitz", "rapid", "daily", "bot"].map((k) => `<option value="${k}"${HV.tc === k ? " selected" : ""}>${t("hist.tc." + k)}</option>`).join("")}</select>
       <select data-hv="sort"><option value="new"${HV.sort === "new" ? " selected" : ""}>${t("hist.sort.new")}</option><option value="old"${HV.sort === "old" ? " selected" : ""}>${t("hist.sort.old")}</option></select>
       <label class="search"><svg viewBox="0 0 24 24" width="16" height="16" fill="#888"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><input data-hv="q" value="${esc(HV.q)}" placeholder="${t("hist.search")}"></label>
     </div>
-    <div class="hlist">${list.length ? list.slice(0, HV.shown).map(historyRow).join("") : `<div class="empty">${t("hist.empty")}</div>`}
-      ${moreBoxHTML(list)}</div>`;
+    <div class="hlist hscroll">${HV.pulling && from >= list.length ? `<div class="empty"><span class="spinner"></span><p>${t("hist.loading_more")}</p></div>`
+      : list.length ? list.slice(from, from + PAGE).map(historyRow).join("") : `<div class="empty">${t("hist.empty")}</div>`}</div>
+    ${pagerHTML(HV.page, cnt2.pages)}`;
+  const box = pg.querySelector(".hlist.hscroll");
+  fitHistList();
+  if (box && !toTop) box.scrollTop = stList;
   window.scrollTo(0, stWin);
   if (pg) pg.scrollTop = stPg;
   HV.animated = true;                               // the rows slide in once; later refreshes of the list stay perfectly still
@@ -325,6 +378,7 @@ let setTab = store.get("setTab", "board");
 let setQ = "";
 let cachedPieceSets = null, cachedCustom = [];
 let cachedScenes = null;
+let cachedCustomBgs = null;        // ids of your own photos (from /api/backgrounds), null until loaded
 let setAddAccOpen = false;
 
 const SET_CATS = ["board", "gameplay", "analysis", "puzzles", "sound", "interface", "account", "data"];
@@ -374,7 +428,7 @@ function settingsScenesHTML() {
     if (API.on) {
       api("/api/backgrounds").then((res) => {
         cachedScenes = (res && res.scenes) || [];
-        if (res && res.custom && !Settings.bgVer) { Settings.bgVer = 1; store.set("settings", Settings); }        // a picture saved earlier (e.g. before a reinstall) shows up again
+        cachedCustomBgs = (res && res.customs) || (res && res.custom ? ["0"] : []);       // photos saved earlier (e.g. before a reinstall) show up again
         if (App.route === "settings") renderSettingsRight();
       }).catch(() => {});
     }
@@ -457,7 +511,7 @@ function getSearchableItems() {
     { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`) },
     { cat: "board", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
     { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
-    ...(Settings.bg === "custom" ? [{ cat: "board", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
+    ...((Settings.bg || "").startsWith("custom:") ? [{ cat: "board", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
 
     { cat: "account", id: "account", label: t("set.accounts"), desc: "chess.com/" + ((LIB.config && LIB.config.username) || ""), html: () => settingsAccountsHTML() },
 
@@ -663,7 +717,7 @@ async function switchAccount(username) {
     LIB.reviews = {};
     LIB.allLoaded = false;
     HV.exhausted = false;
-    HV.shown = PAGE;
+    HV.shown = PAGE; HV.page = 1;
     if (typeof rebuildPuzzles === "function") rebuildPuzzles();
     updateUserChip();
     go("history");
@@ -689,7 +743,7 @@ async function removeAccount(username) {
       LIB.reviews = {};
       LIB.allLoaded = false;
       HV.exhausted = false;
-      HV.shown = PAGE;
+      HV.shown = PAGE; HV.page = 1;
       if (typeof rebuildPuzzles === "function") rebuildPuzzles();
     }
     updateUserChip();
@@ -927,14 +981,15 @@ async function validatePieceSet() {
   } catch (e) {}
 }
 
-// A saved scene that is no longer on disk would show broken background: fall back to none.
+// A saved scene or photo that is no longer on disk would show a broken background: fall back to none.
 async function validateScene() {
-  if (!API.on || !Settings.bg || !Settings.bg.startsWith("scene:")) return;
+  if (!API.on || !Settings.bg || !(Settings.bg.startsWith("scene:") || Settings.bg.startsWith("custom:"))) return;
   try {
     const r = await api("/api/backgrounds");
     const scenes = (r && r.scenes) || [];
-    cachedScenes = scenes;
-    if (!scenes.includes(Settings.bg.slice(6))) { Settings.bg = "none"; applySettings(); }
+    cachedScenes = scenes; cachedCustomBgs = (r && r.customs) || (r && r.custom ? ["0"] : []);
+    const ok = Settings.bg.startsWith("scene:") ? scenes.includes(Settings.bg.slice(6)) : cachedCustomBgs.includes(Settings.bg.slice(7));
+    if (!ok) { Settings.bg = "none"; applySettings(); }
   } catch (e) {}
 }
 
@@ -965,12 +1020,15 @@ function addCustomPieces() {
   };
   inp.click();
 }
-async function deleteCustomBackground() {
+async function deleteCustomBackground(id) {
   const v = await askModal({ title: t("bg.delete_q"), text: "", buttons: [{ label: t("cancel"), value: "no", green: true }, { label: t("bg.delete"), value: "yes" }] });
   if (v !== "yes") return;
   try {
-    await api("/api/background-delete", {});
-    Settings.bgVer = 0; if (Settings.bg === "custom") Settings.bg = "none";
+    const res = await api("/api/background-delete", { id });
+    cachedCustomBgs = (res && res.customs) || (cachedCustomBgs || []).filter((x) => x !== id);
+    const k = "custom:" + id;
+    if (Settings.bg === k) Settings.bg = "none";
+    (Settings.presets || []).forEach((p) => { if (p.bg === k) p.bg = "none"; });
     applySettings(); renderSettingsRight(); toast(t("bg.deleted"));
   } catch (er) { toast(esc(er.message)); }
 }
@@ -1030,8 +1088,9 @@ async function uploadBackground(file) {
   const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(file); });
   const scale = Math.min(1, 2560 / Math.max(img.width, img.height)), c = document.createElement("canvas");
   c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  await api("/api/background", { data: c.toDataURL("image/jpeg", 0.86) });
-  Settings.bg = "custom"; Settings.bgVer = Date.now(); applySettings(); renderSettingsRight(); toast(t("bg.saved"));
+  const res = await api("/api/background", { data: c.toDataURL("image/jpeg", 0.86) });
+  cachedCustomBgs = (res && res.customs) || (cachedCustomBgs || []).concat(res.id);
+  Settings.bg = "custom:" + res.id; applySettings(); renderSettingsRight(); toast(t("bg.saved"));
 }
 
 // ================================================================== board-view panel
@@ -1111,7 +1170,8 @@ document.addEventListener("click", async (e) => {
   const rv = e.target.closest("[data-review]");
   if (rv) { e.stopPropagation(); await openGame(rv.dataset.review); startReview(); return; }
   const row = e.target.closest("[data-game]"); if (row) { openGame(row.dataset.game); return; }
-  const ht = e.target.closest("[data-htab]"); if (ht) { HV.tab = ht.dataset.htab; HV.shown = PAGE; renderHistory(); return; }
+  const hp = e.target.closest("[data-hpage]"); if (hp) { if (!hp.disabled) histGoPage(+hp.dataset.hpage); return; }
+  const ht = e.target.closest("[data-htab]"); if (ht) { HV.tab = ht.dataset.htab; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
   const tb = e.target.closest("[data-set-tab]");
   if (tb) {
     setTab = tb.dataset.setTab;
@@ -1124,7 +1184,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (App.route === "settings" && (apClick(e) || sbClick(e))) return;
-  if (e.target.closest("[data-bg-del]")) { e.stopPropagation(); deleteCustomBackground(); return; }
+  const bgd = e.target.closest("[data-bg-del]"); if (bgd) { e.stopPropagation(); deleteCustomBackground(bgd.dataset.bgDel); return; }
   const pdel = e.target.closest("[data-pieces-del]");
   if (pdel) { e.stopPropagation(); deleteCustomPieces(pdel.dataset.piecesDel); return; }
   if (e.target.closest("[data-pieces-add]")) { addCustomPieces(); return; }
@@ -1148,7 +1208,7 @@ document.addEventListener("click", async (e) => {
   const dp = e.target.closest("[data-depth]");
   if (dp) { api("/api/config", { depth: +dp.dataset.depth }).then((c) => { LIB.config = c; renderSettingsRight(); toast(t("set.depth_saved", { d: c.depth })); }).catch((er) => toast(esc(er.message))); return; }
   const sa = e.target.closest("[data-set-anim]"); if (sa) { Settings.anim = sa.dataset.setAnim; applySettings(); renderSettingsRight(); return; }
-  const sb = e.target.closest("[data-set-bg]"); if (sb) { if (sb.dataset.setBg === "custom" && !Settings.bgVer) { const bf = $("bgFile"); if (bf) bf.click(); return; } Settings.bg = sb.dataset.setBg; applySettings(); renderSettingsRight(); return; }
+  const sb = e.target.closest("[data-set-bg]"); if (sb) { Settings.bg = sb.dataset.setBg; applySettings(); renderSettingsRight(); return; }
   const sn = e.target.closest("[data-snd]"); if (sn) { Sound.play(sn.dataset.snd); return; }
   const mv = e.target.closest(".mv[data-k]"); if (mv) { jumpReview(+mv.dataset.k); return; }
   const ln = e.target.closest("[data-line]"); if (ln && P.view) { stepLine(+ln.dataset.line - P.view.k); return; }
@@ -1266,7 +1326,7 @@ document.addEventListener("input", (e) => {
     return;
   }
   const hv = e.target.dataset && e.target.dataset.hv;
-  if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; const pos = e.target.selectionStart; renderHistory().then(() => { const i = document.querySelector('[data-hv="q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; HV.page = 1; const pos = e.target.selectionStart; renderHistory().then(() => { const i = document.querySelector('[data-hv="q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
   if (e.target.dataset && e.target.dataset.pl === "level") { PL.level = +e.target.value; store.set("playLevel", PL.level); const lv = API.levels[PL.level - 1]; const host = e.target.closest(".lvl"); if (host && lv) host.querySelector(".lv span:last-child").innerHTML = `<b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span>`; return; }
   const rg = e.target.dataset && e.target.dataset.range; if (rg) { Settings[rg] = +e.target.value; applySettings(); return; }
   if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
@@ -1274,7 +1334,8 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   if (App.route === "settings" && (apChange(e) || sbChange(e))) return;
   const d = e.target.dataset || {};
-  if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; renderHistory(); return; }
+  if (d.hpageIn) { histGoPage(+e.target.value); return; }
+  if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
   if (d.f) { P.filter[d.f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; buildQueue(); startPuzzle(P.queue[0] || null, "practice"); return; }
   if (d.set) {
     Settings[d.set] = e.target.checked;

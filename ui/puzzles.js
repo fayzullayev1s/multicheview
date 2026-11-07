@@ -430,7 +430,7 @@ function onRushMove(uci, m, dropped) {
   const z = Rush.curZ;
   const pos = P0(z.p.fen);
   const next = pos.play(m);
-  const mot = dropped ? null : motion(pos, m);
+  const mot = motion(pos, m, false, dropped);
   const snd = moveSound(pos, m);
 
   if (z.pz.alts.includes(uci)) {
@@ -755,7 +755,7 @@ function onBattleMove(uci, m, dropped) {
   const z = Battle.curZ;
   const pos = P0(z.p.fen);
   const next = pos.play(m);
-  const mot = dropped ? null : motion(pos, m);
+  const mot = motion(pos, m, false, dropped);
   const snd = moveSound(pos, m);
 
   if (z.pz.alts.includes(uci)) {

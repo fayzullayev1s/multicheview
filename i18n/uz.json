@@ -120,6 +120,7 @@
  "hist.search": "Raqib yoki debyutni qidirish",
  "hist.empty": "Bu filtrlarga mos keladigan o‘yinlar yo‘q.",
  "hist.showing": "{b} ta o‘yindan {a} tasi ko‘rsatilmoqda",
+ "hist.page": "Sahifa",
  "hist.more": "Yana {n} tasini ko‘rsatish",
  "hist.more_btn": "Ko‘proq o‘yinlar",
  "hist.loading_more": "Yana o‘yinlar yuklanmoqda…",

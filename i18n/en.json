@@ -121,6 +121,7 @@
  "hist.search": "Search opponent or opening",
  "hist.empty": "No games match these filters.",
  "hist.showing": "Showing {a} of {b} games",
+ "hist.page": "Page",
  "hist.more": "Show {n} more",
  "hist.more_btn": "More games",
  "hist.loading_more": "Loading more games…",

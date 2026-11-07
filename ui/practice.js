@@ -59,7 +59,7 @@ async function onGuessMove(uci, m, dropped) {
   if (G.busy) return;
   const g = R.g, p = g.plies[R.k], pos = P0(p.fen), next = pos.play(m), sgn = p.w ? 1 : -1;
   G.busy = true; G.guess = { uci, san: pos.san(m), fen: next.fen() }; G.phase = "graded"; G.cls = null;
-  showGuess(dropped ? null : motion(pos, m), moveSound(pos, m));
+  showGuess(motion(pos, m, false, dropped), moveSound(pos, m));
   let cls = null;
   if (uci === p.uci) cls = p.cls;
   else if (uci === p.best) cls = judge({ fen: p.fen, uci, best: p.best, w: p.w, ev: p.ev, evA: p.ev, ev2: p.ev2 }).cls;
@@ -133,7 +133,7 @@ function showSolve(mot, snd) {
 }
 function requeue(z) { if (P.source === "practice" && !P.requeued.has(z.id)) { P.requeued.add(z.id); P.queue.splice(Math.min(P.queue.length, P.qi + 4), 0, z); } }
 function onSolveMove(uci, m, dropped) {
-  const z = P.z, pos = P0(z.p.fen), next = pos.play(m), mot = dropped ? null : motion(pos, m), snd = moveSound(pos, m);
+  const z = P.z, pos = P0(z.p.fen), next = pos.play(m), mot = motion(pos, m, false, dropped), snd = moveSound(pos, m);
   P.tries++; if (P.tries === 1) P.session.seen++;
   const bestUci = z.pz.bestLine[0] ? z.pz.bestLine[0].uci : z.p.best;
   if (z.pz.alts.includes(uci)) {

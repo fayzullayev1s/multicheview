@@ -23,7 +23,14 @@ class LocalAssets(private val ctx: Context, private val dataDir: File) {
 
     fun open(uri: Uri): WebResourceResponse? {
         var path = (uri.path ?: "/").trimStart('/').ifEmpty { "review.html" }
-        if (path == "api/background") path = "userdata/background.jpg"      // the photo the user picked (same address as on the desktop)
+        if (path == "api/background") {                                     // a photo the user picked (same address as on the desktop)
+            val id = uri.getQueryParameter("id") ?: "0"
+            path = when {
+                id == "0" -> "userdata/background.jpg"
+                Regex("^[a-z0-9]{1,16}$").matches(id) -> "userdata/custom-backgrounds/$id.jpg"
+                else -> return notFound()
+            }
+        }
         if (!SAFE.matches(path) || path.contains("..")) return notFound()
         val ext = path.substringAfterLast('.', "").lowercase()
         val mime = MIME[ext] ?: "application/octet-stream"
