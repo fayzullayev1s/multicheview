@@ -1,3 +1,9 @@
+## Multichess 0.2.0
+
+- Game History has numbered pages of 30 games: jump to any page, and the list scrolls in its own box.
+- Add as many custom boards and background photos as you like.
+- Arcade fills the last move's squares and animates your own dragged moves too; scroll lists no longer drag the page along.
+
 ## Multichess 0.1.7
 
 - Dynamic and Arcade piece animations: a ghost trail behind the moving piece, blue or red sparks in Arcade, captured pieces burst away.
