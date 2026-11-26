@@ -5,7 +5,7 @@
 <h1 align="center">Multichess Releases</h1>
 
 <p align="center">
-  Download page and update feed for <b>Multichess</b>, a desktop chess game-review trainer with Stockfish built in.<br>
+  Download page and update feed for <b>Multichess</b>, a chess game-review trainer for desktop and Android with Stockfish built in.<br>
   <a href="../../releases/latest"><b>Download the latest version</b></a>
 </p>
 
@@ -31,6 +31,8 @@ into training. Nothing to install besides the app itself: the engine is inside.
 | macOS | `Multichess-<version>.dmg` | A recent macOS on Apple Silicon (M1 or newer) |
 | Linux (ARM64) | `Multichess-<version>-aarch64.AppImage` | A recent distribution on a 64-bit ARM computer |
 | Linux (64-bit Intel/AMD) | `Multichess-<version>-x86_64.AppImage` | coming soon |
+| Android | `Multichess-<version>-android-arm64.apk` | Android 9 or newer, a 64-bit phone (almost every phone since 2017) |
+| Android (older phones) | `Multichess-<version>-android-arm32.apk` | Android 9 or newer, a 32-bit phone |
 
 Get them from the [latest release](../../releases/latest).
 
@@ -52,6 +54,10 @@ chmod +x Multichess-*.AppImage
 If it complains about FUSE, install it (`libfuse2`, on Ubuntu 24.04 `libfuse2t64`) or start it with
 `APPIMAGE_EXTRACT_AND_RUN=1 ./Multichess-*.AppImage`. On Linux Multichess opens in your default web browser (it is the
 same app, served locally on your computer) and closes itself some minutes after you close the browser tab.
+
+**Android**: open the `.apk` on your phone and allow installing from this source when asked. The app is not on
+Google Play yet. The engine runs on the phone itself, so a game review takes a few minutes. Updates are installed the
+same way: download the newer `.apk` and open it, your games and reviews stay.
 
 ## Updates
 
