@@ -77,7 +77,9 @@ function mNavUpdate() {
   if (on) { ind.style.opacity = 1; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
   else { const fab = n.querySelector(".mfab"); ind.style.opacity = 0; ind.style.transform = `translateX(${fab.offsetLeft + 3}px) scale(.5)`; }
   // the review has its own floating bar, and a game in progress must not lose taps to the bar
-  const hide = !document.getElementById("vWelcome").classList.contains("on") ? (r === "game" || r === "play") : true;
+  // every board screen (puzzles too) keeps its own buttons at the bottom; the header's back arrow leads out
+  const board = document.getElementById("vBoard").classList.contains("on");
+  const hide = !document.getElementById("vWelcome").classList.contains("on") ? (r === "game" || r === "play" || board) : true;
   n.classList.toggle("out", hide);
   document.documentElement.classList.toggle("m-nonav", hide);
 }
@@ -269,7 +271,7 @@ playPanel = ((orig) => function () {
     `<input type="range" min="1" max="${n}" value="${PL.level}" data-pl="level" style="--p:${((PL.level - 1) / Math.max(1, n - 1)) * 100}%">` +
     (n <= 10 ? `<div class="mticks">${Array.from({ length: n }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>` : `<div class="mticks"><span>1</span><span>${n}</span></div>`) + `</div>` +
     `<div class="msec">${esc(t("play.i_play"))}</div>` +
-    `<div class="mcolors">${["white", "random", "black"].map((c) => `<button class="mcc${PL.color === c ? " on" : ""}" data-pl-color="${c}"><big>${c === "white" ? "♔︎" : c === "black" ? "♚︎" : "⚂︎"}</big>${esc(t("color." + c))}</button>`).join("")}</div>` +
+    `<div class="mcolors">${["white", "random", "black"].map((c) => `<button class="mcc${PL.color === c ? " on" : ""}" data-pl-color="${c}">${plColorIcon(c)}${esc(t("color." + c))}</button>`).join("")}</div>` +
     `<div class="msec">${esc(t("play.time"))}</div>` +
     `<div class="mtgrid">${Object.keys(TCS).map((k) => `<button class="mopt${PL.tc === k ? " on" : ""}" data-pl-tc="${k}">${k === "none" ? esc(t("play.no_clock")) : k}</button>`).join("")}</div>` +
     `<div class="mcard">${tg("set.live_feedback", "set.live_feedback_d")}${tg("set.play_eval", "")}</div>` +
@@ -307,6 +309,10 @@ if (typeof window.mcBack === "function") {
 }
 
 // ------------------------------------------------------------------ clicks on the phone's own controls
+// Starting the review (or the game's own review) brings the board back into view: the summary above may have been scrolled.
+document.addEventListener("click", (e) => {
+  if (e.target.closest('[data-act="start"], [data-act="open-played"], [data-act="do-review"]')) requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+});
 document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-m]"); if (!m) return;
   const a = m.dataset.m;

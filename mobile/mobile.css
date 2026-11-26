@@ -103,6 +103,7 @@ html.mobile .page { max-width: none; padding: 6px 16px 120px; }
 .mrvb[disabled] { opacity: .75; }
 .mlist .hmore { padding: 16px; }
 html.mobile .offl { display: block; margin: 2px 0 4px; }
+html.mobile body.light .offl { color: #9a6200; }   /* the dark theme's amber is unreadable on the light page */
 
 /* ---------------- settings: list page (grouped, one icon size for all) */
 .mins { background: var(--panel); border-radius: 14px; overflow: hidden; }
@@ -203,7 +204,12 @@ html.mobile[data-mm="review"] .pfoot { display: none; }
 html.mobile .rcard { background: var(--m-inv); color: var(--m-invfg); border-radius: 14px; padding: 12px 14px; border: 0; box-shadow: none; }
 html.mobile .rcard { min-height: 0; }
 html.mobile .rcard .head { padding: 0; font-size: 16px; min-height: 30px; }
-html.mobile .rcard .head .t, html.mobile .rcard .cbody, html.mobile .rcard .cbody p, html.mobile .rcard .best-line { color: inherit; }
+/* the card is the inverse of the page (dark on a light page, light on a dark one): every text in it takes the card's own colour,
+   not the desktop card's fixed dark text, which vanished on the dark card of the light theme */
+html.mobile .rcard .head, html.mobile .rcard .head .t, html.mobile .rcard .head .t b, html.mobile .rcard b, html.mobile .rcard p,
+html.mobile .rcard .cbody, html.mobile .rcard .cbody p, html.mobile .rcard .best-line { color: inherit; }
+html.mobile .rcard p { opacity: .85; }
+html.mobile body.light .rcard .chip.b { border-color: #6a6762; }
 html.mobile .rcard .cbody:empty { display: none; }
 html.mobile .rcard .cbody { font-size: 14px; }
 html.mobile .rcard-actions { position: fixed; left: 14px; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30; height: 66px; border-radius: 33px; background: var(--m-pill);
@@ -216,6 +222,31 @@ html.mobile .rcard-actions .rcard-btn.on { background: var(--m-tint); color: var
 html.mobile .rcard-actions .mprev { flex: none; width: 54px; }
 html.mobile .rcard-actions .mprev svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 html.mobile .rcard-actions .rcard-btn.green { flex: 1.4; flex-direction: row-reverse; gap: 6px; background: var(--m-ac); color: #fff; font-size: 15px; font-weight: 700; }
+
+/* ---------------- board screens: the main buttons float at the bottom, in reach without scrolling (the nav pill is away here).
+   #pcta holds the one big action (Start Review, Review, Next puzzle ...); a .actions row right in the panel holds the move-time
+   buttons (Hint / Solution / Skip, Takeback / Resign ...). With both, the row sits just above the big button. */
+html.mobile:not([data-mm="play-setup"]) .pcta:not(:empty), html.mobile #pbody > .actions {
+  position: fixed; left: 14px; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 30; margin: 0 !important;
+  padding: 6px; border-radius: 22px; background: var(--m-pill); box-shadow: var(--m-sh); display: flex; gap: 6px; flex-wrap: nowrap; animation: mfade .2s ease-out; }
+html.mobile .pcta .btn, html.mobile #pbody > .actions .btn { flex: 1; min-width: 0; height: 52px; margin: 0; border-radius: 16px; font-size: 15px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+html.mobile #pbody > .actions .btn:not(.green) { background: var(--raise); color: var(--text); border-bottom: 0; box-shadow: none; }
+html.mobile #pbody > .actions .btn[disabled] { opacity: .45; }
+html.mobile #panel:has(.pcta:not(:empty)) #pbody > .actions { bottom: calc(20px + 64px + 8px + env(safe-area-inset-bottom, 0px)); }
+html.mobile .kbd { display: none; }
+html.mobile #panel:has(.pcta:not(:empty)) .pbody, html.mobile #pbody:has(> .actions) { padding-bottom: 110px; }
+html.mobile #panel:has(.pcta:not(:empty)):has(#pbody > .actions) .pbody { padding-bottom: 180px; }
+
+/* ---------------- a background picture: a veil in the page's own colour (light on the light theme, dark on the dark one) keeps
+   text on the page readable whatever the picture is, and lists and the board screens' panel get a panel under them */
+html.mobile { --m-veil: 18 17 15; --m-veil-min: .55; }
+html.mobile body.light { --m-veil: 242 240 236; --m-veil-min: .72; }
+html.mobile body.has-bg .bg-layer::after { background: rgb(var(--m-veil) / max(var(--bg-dim, 0), var(--m-veil-min))); }
+html.mobile body.has-bg .mlist { margin: 0; background: var(--panel); border-radius: 14px; overflow: hidden; }
+html.mobile body.has-bg .mlist .mrow:last-child { border-bottom: 0; }
+html.mobile body.has-bg .pbody, html.mobile body.has-bg .plate { background: var(--panel); }
+html.mobile body.has-bg .pbody { border-radius: 0 0 18px 18px; }
 
 /* ---------------- play setup: a page of its own, no board */
 html.mobile[data-mm="play-setup"] .stage, html.mobile[data-mm="play-setup"] .phead, html.mobile[data-mm="play-setup"] .pfoot, html.mobile[data-mm="play-setup"] .pcta { display: none; }   /* .mgo is the one start button */
@@ -239,7 +270,7 @@ html.mobile[data-mm="play-setup"] .pbody { padding: 0 0 calc(24px + env(safe-are
 .mcolors, .mtgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 16px; }
 .mcc { height: 80px; border-radius: 16px; background: var(--panel); color: var(--text); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; transition: border-color .2s; }
-.mcc big { font-size: 28px; line-height: 1; font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", serif; }
+.mcc .pl-ic { width: 34px; height: 34px; }   /* the app's own king pictures: a font glyph came out stretched on some phones */
 .mcc.on { border-color: var(--m-ac); }
 .mopt { height: 46px; border-radius: 14px; background: var(--panel); color: var(--text); border: 0; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; transition: background .2s, color .2s; }
 .mopt.on { background: var(--m-ac); color: #fff; }

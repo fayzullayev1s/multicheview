@@ -8,6 +8,21 @@ async function notCovered(page, locator) {
     [box.x + box.width / 2, box.y + box.height / 2, await locator.evaluate((el) => { el.dataset.e2e = "t"; return '[data-e2e="t"]'; })]);
 }
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// Fully on screen right now (no scrolling needed) and nothing on top of it.
+async function inReach(page, locator) {
+  // let the view slide in and the floating bar fade in first (endless animations, e.g. a spinner, do not count)
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect && a.effect.getTiming().iterations !== Infinity));
+  const box = await locator.boundingBox(), vh = page.viewportSize().height;
+  return !!box && box.y >= 0 && box.y + box.height <= vh && (await notCovered(page, locator));
+}
+// WCAG contrast ratio of an element's text against the first solid background behind it.
+const contrast = (page, sel) => page.evaluate((sel) => {
+  const el = document.querySelector(sel), rgb = (c) => c.match(/[\d.]+/g).map(Number);
+  let bg = null; for (let e = el; e && !bg; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] === 1) bg = c; }
+  const L = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const a = L(rgb(getComputedStyle(el).color)), b = L(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}, sel);
 
 test("history: rows with the result square, the nav pill and no sideways scrolling", async ({ page }) => {
   await open(page);
@@ -158,4 +173,68 @@ test("settings > Board & Pieces fits the screen", async ({ page }) => {
   await open(page, "#/settings/board");
   await expect(page.locator(".ap-tabs")).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test("summary: Start Review is in reach without scrolling, and starting it brings the board back into view", async ({ page }) => {
+  await open(page);
+  await page.locator(".mrow:has(.macc)").first().click();
+  const start = page.locator('#pcta [data-act="start"]');
+  await expect(start).toBeVisible();
+  expect(await inReach(page, start)).toBe(true);
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  expect(await inReach(page, start)).toBe(true);
+  await start.click();
+  await expect(page.locator(".rcard-actions")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("an unreviewed game: the Review button is in reach without scrolling", async ({ page }) => {
+  await open(page);
+  await page.locator(".mrow:not(:has(.macc)) .mrmid").first().click();
+  const btn = page.locator('#pcta [data-act="do-review"]');
+  await expect(btn).toBeVisible();
+  expect(await inReach(page, btn)).toBe(true);
+});
+
+test("puzzles: Hint, Solution and Skip are in reach without scrolling; the nav pill steps aside", async ({ page }) => {
+  await open(page, "#/puzzles");
+  const hint = page.locator('#pbody > .actions [data-act="hint"]');
+  await expect(hint).toBeVisible();
+  expect(await inReach(page, hint)).toBe(true);
+  await expect(page.locator("#mnav")).toBeHidden();
+});
+
+test("play setup: the colour buttons show the app's own king pictures, square, not a font glyph", async ({ page }) => {
+  await open(page, "#/play");
+  for (const c of ["white", "random", "black"]) {
+    const ic = page.locator(`[data-pl-color="${c}"] .pl-ic`);
+    const b = await ic.boundingBox();
+    expect(Math.abs(b.width - b.height)).toBeLessThan(1);
+    expect(await ic.locator("i").first().evaluate((i) => getComputedStyle(i).backgroundImage)).toContain("url(");
+  }
+});
+
+test("light theme: the review card's text reads on its dark card", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { Settings.mTheme = "light"; applySettings(); });
+  await page.locator(".mrow:has(.macc)").first().click();
+  await page.locator('[data-act="start"]').click();
+  await page.locator('.rcard-actions [data-act="next"]').click();
+  await expect(page.locator(".rcard .head .t")).toBeVisible();
+  expect(await contrast(page, ".rcard .head .t")).toBeGreaterThan(7);
+});
+
+test("a background picture: the veil follows the theme, so dark text on the light theme stays readable on a dark picture", async ({ page }) => {
+  await open(page);
+  const veil = () => page.evaluate(() => getComputedStyle(document.getElementById("bgLayer"), "::after").backgroundColor);
+  await page.evaluate(() => { Settings.mTheme = "light"; Settings.bg = "scene:city-night"; applySettings(); });
+  const [r, g, b, a] = (await veil()).match(/[\d.]+/g).map(Number);
+  expect(Math.min(r, g, b)).toBeGreaterThan(220);                // a light veil
+  expect(a).toBeGreaterThanOrEqual(0.7);
+  await page.evaluate(() => { Settings.mTheme = "dark"; applySettings(); });
+  const [r2, , , a2] = (await veil()).match(/[\d.]+/g).map(Number);
+  expect(r2).toBeLessThan(40);                                    // a dark veil
+  expect(a2).toBeGreaterThanOrEqual(0.5);
+  await expect(page.locator(".mlist")).toHaveCSS("border-radius", "14px");   // the list sits on a panel over the picture
 });
