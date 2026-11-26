@@ -1,0 +1,45 @@
+# Light theme: switch to it, look at the screens where text and background clashed before (review card, play setup)
+appId: app.multichess.android
+tags: [smoke]
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Game history
+    timeout: 20000
+- tapOn: Settings
+- tapOn: "Interface.*"   # the row reads "Interface <current theme>"
+- tapOn: Light
+- takeScreenshot: light-interface
+- back
+- tapOn: History
+- extendedWaitUntil:
+    visible: Game history
+    timeout: 10000
+- takeScreenshot: light-history
+# the game reviewed by review.yaml: open it, start, two moves in; the coach card is dark here, its text must be light
+- tapOn: "Reviewed.*"
+- tapOn:
+    text: "\\(\\d+\\)"        # the opponent's rating: only game rows have one
+    index: 0
+- extendedWaitUntil:
+    visible: Game Review
+    timeout: 20000
+- tapOn:
+    text: Start Review
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: Next
+    timeout: 10000
+- tapOn: Next
+- tapOn: Next
+- takeScreenshot: light-review
+- back
+- tapOn: "All.*"
+- tapOn: Play
+- takeScreenshot: light-play-setup
+- back
+# back to the phone's own theme for the next run
+- tapOn: Settings
+- tapOn: "Interface.*"   # the row reads "Interface <current theme>"
+- tapOn: System
+- back

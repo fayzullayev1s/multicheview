@@ -1,0 +1,11 @@
+# Maestro workspace: the Android app's end-to-end flows, run on emulators (see run.sh).
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - onboarding   # clears the app's data, signs in as mr_smokee, loads games from chess.com
+    - screens      # nav pill, practice sheet, settings, play setup
+    - review       # analyses a game with the phone's Stockfish (~2.5 min), steps through it
+    - puzzles      # a puzzle from that game's mistakes: Hint / Solution / Skip in reach, no nav pill
+    - theme      # light theme: the reviewed game's coach card, play setup; back to System

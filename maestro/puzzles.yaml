@@ -1,0 +1,25 @@
+# A puzzle from the reviewed game's mistakes (runs after review.yaml): the nav pill steps aside,
+# Hint / Solution / Skip float at the bottom in reach, the phone's back button leads out
+appId: app.multichess.android
+tags: [smoke]
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Game history
+    timeout: 20000
+- tapOn: Practice
+- tapOn: Puzzles
+- extendedWaitUntil:
+    visible: Hint
+    timeout: 10000
+- assertVisible: Solution
+- assertNotVisible:
+    id: mnav
+- takeScreenshot: puzzle
+- tapOn: Hint
+- takeScreenshot: puzzle-hint
+- back
+- extendedWaitUntil:
+    visible:
+      id: mnav
+    timeout: 5000

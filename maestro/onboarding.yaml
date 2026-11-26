@@ -1,0 +1,21 @@
+# First run - enter the chess.com username, games load
+appId: app.multichess.android
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: wUser
+    timeout: 20000
+- tapOn:
+    id: wUser
+- inputText: ${USERNAME || "mr_smokee"}
+- hideKeyboard
+- tapOn: Continue
+# games come from chess.com, so give the network time
+- extendedWaitUntil:
+    visible:
+      id: mnav
+    timeout: 60000
+- takeScreenshot: out/onboarding-history
