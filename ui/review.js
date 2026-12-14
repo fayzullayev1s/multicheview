@@ -12,7 +12,7 @@ const flipFor = (g) => (R.flip === null ? !g.myWhite : R.flip);
 const coach = (inner, cls = "") => `<div class="coach"><div class="cav" style="background-image:url(${PIECES.N})"></div><div class="bubble ${cls}">${inner}</div></div>`;
 const evChip = (ev, mate) => `<span class="chip ${(mate != null ? mate > 0 : ev >= 0) ? "w" : "b"}">${signed(ev, mate)}</span>`;
 function stopAuto() { if (R.auto) { clearInterval(R.auto); R.auto = null; } drawPlayIcon(); }
-function drawPlayIcon() { $("playIcon").innerHTML = R.auto ? '<path d="M7 5h4v14H7zm6 0h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>'; }
+function drawPlayIcon() { $("playIcon").innerHTML = R.auto ? IC.pause : IC.start; }
 
 // ------------------------------------------------------------------ typewriter for the coach (cancelled on every new render)
 let typeToken = 0;
@@ -111,7 +111,7 @@ function showReview(mot, snd) {
       // with it off, the usual rule applies (arrows only for weaker moves, if arrows are enabled).
       const bestMove = last.best;
       if (bestMove && bestMove !== last.uci && (R.showBest || (Settings.arrows && !GOOD.has(last.cls)))) {
-        arrows.push({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), color: "#3a8fc7", op: 0.8 });
+        arrows.push({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), color: "#5aa2f0", op: 0.8 });
       }
     } else { hl[last.uci.slice(0, 2)] = ["last"]; hl[last.uci.slice(2, 4)] = ["last"]; }
   }
@@ -125,7 +125,7 @@ function showReview(mot, snd) {
 }
 function onLive(fen) {
   if (fen !== currentFen()) return;
-  const box = $("elines"); if (box) box.innerHTML = linesHTML(fen, App.mode === "review" ? 2 : 3);
+  const box = $("elines"); if (box) { box.innerHTML = linesHTML(fen, App.mode === "review" ? 2 : 3); showCurMove(); }
   if (App.mode === "explore") { exploreEval(); const c = exploreCls(); if (c && X.i) Board.setBadge(badge(c, X.line[X.i - 1].uci.slice(2, 4))); renderPanel(false); }
 }
 function stepReview(d) {
@@ -151,7 +151,7 @@ function keyMoment(dir) {
 function figSan(p) {                            // figurine notation: piece icon + the rest of the SAN (Settings > Interface can turn it off)
   const ch = p.san[0];
   if (Settings.pieceIcons === false) return esc(p.san);
-  if ("KQRBN".includes(ch)) return `<span class="fig" style="background-image:url(${pieceSrc(p.w ? ch : ch.toLowerCase())})"></span>${esc(p.san.slice(1))}`;
+  if ("KQRBN".includes(ch)) return `<span class="fig${p.w ? "" : " b"}" style="background-image:url(${pieceSrc(p.w ? ch : ch.toLowerCase())})"></span>${esc(p.san.slice(1))}`;
   return esc(p.san);
 }
 function fmtPlyTime(s) {
@@ -198,26 +198,22 @@ function graph(g, k) {
   const pts = evs.map((e, i) => x(i).toFixed(1) + "," + y(e).toFixed(1)).join(" ");
   let s = `<polygon class="gfill" points="0,${H} ${pts} ${W},${H}" fill="#fff"/><line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="#999" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`;
   g.plies.forEach((p, i) => { if (["mistake", "miss", "blunder", "brilliant", "great"].includes(p.cls)) s += `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(evs[i + 1]).toFixed(1)}" r="3.2" fill="${CLS[p.cls].color}" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke"/>`; });
-  if (k != null) s += `<line x1="${x(k)}" y1="0" x2="${x(k)}" y2="${H}" stroke="#81b64c" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  if (k != null) s += `<line x1="${x(k)}" y1="0" x2="${x(k)}" y2="${H}" stroke="#8b8b93" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
   return `<svg class="graph" data-act="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s}</svg>`;
 }
 function headerHTML(title, back = "history") {
   const hasGame = !!(R.g && R.g.id);
   const favs = hasGame ? store.get("fav", {}) : {};
   const isFav = hasGame && !!favs[R.g.id];
-  const favSvg = isFav
-    ? '<svg viewBox="0 0 24 24" fill="#e5604f"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
   const favBtn = hasGame
-    ? `<button class="iconbtn fav-btn${isFav ? " on" : ""}" data-act="fav" title="${t(isFav ? "fav.remove" : "fav.add")}">${favSvg}</button>`
+    ? `<button class="iconbtn fav-btn${isFav ? " on" : ""}" data-act="fav" title="${t(isFav ? "fav.remove" : "fav.add")}">${li("heart")}</button>`
     : "";
   const spacer = hasGame ? '<span class="head-spacer"></span>' : "";
-  const gearSvg = '<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="currentColor"/></svg>';
-  return `<button class="iconbtn" data-act="back-to" data-to="${back}" title="${t("back")}"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>` +
+  return `<button class="iconbtn" data-act="back-to" data-to="${back}" title="${t("back")}">${li("back")}</button>` +
     favBtn +
-    `<div class="ttl"><i><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg></i>${title}</div>` +
+    `<div class="ttl">${title}</div>` +
     spacer +
-    `<button class="iconbtn head-settings" data-act="settings" title="${t("nav.settings")}">${gearSvg}</button>`;
+    `<button class="iconbtn head-settings" data-act="settings" title="${t("nav.settings")}">${li("settings")}</button>`;
 }
 function reviewPanel() {
   const g = R.g;
@@ -231,7 +227,7 @@ function reviewPanel() {
   if (p.cls === "book") body += `<p>${t("review.book_body")}</p>`;
   if (p.cls === "miss") body += `<p>${t("review.miss_body")}</p>`;
   if (BAD.has(p.cls)) {
-    if (p.mine && p.pz) body += `<span class="tbadge" style="background:${THEMES[p.pz.theme].color}">${esc(t("theme." + p.pz.theme))}</span><p>${coachText(p.pz)}</p>`;
+    if (p.mine && p.pz) body += `<span class="tbadge" style="--c:${THEMES[p.pz.theme].color}">${esc(t("theme." + p.pz.theme))}</span><p>${coachText(p.pz)}</p>`;
   }
   const nx = g.plies[R.k];
   if (!p.mine && (p.cls === "mistake" || p.cls === "blunder") && nx && nx.mine)
@@ -243,15 +239,16 @@ function reviewPanel() {
   const card = `<div class="rcard"><div class="head">${ic(p.cls)}<span class="t">${who}<b>${esc(p.san)}</b> ${t("review.is")} ${clsVerdict(p.cls)}</span>${chip}</div><div class="cbody">${showExplain ? body : ""}${bestLine}</div></div>`;
   const noBest = false;                      // the button is a switch for all moves, so it is always available
   const btnRow = `<div class="rcard-actions">` +
-    `<button class="rcard-btn${showExplain ? " on" : ""}" data-act="explain" title="${t("review.explain")}"><svg viewBox="0 0 24 24"><path d="M9 21h6v-2H9v2zm3-19C7.48 2 4 5.48 4 10c0 2.76 1.38 5.2 3.5 6.67V18c0 .55.45 1 1 1h7c.55 0 1-.45 1-1v-1.33c2.12-1.47 3.5-3.91 3.5-6.67 0-4.52-3.48-8-8-8zm2.85 13.1-.85.6V17h-4v-1.3l-.85-.6A5.99 5.99 0 0 1 6 10c0-3.31 2.69-6 6-6s6 2.69 6 6c0 1.93-.92 3.65-2.15 4.7z"/></svg><span>${t("review.explain")}</span></button>` +
-    `<button class="rcard-btn${R.showBest ? " on" : ""}" data-act="best" title="${t("review.best_btn")}"${noBest ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.3 14.5L12 14.4l-3.3 2.1.8-3.8-2.9-2.6 3.9-.4 1.5-3.6 1.5 3.6 3.9.4-2.9 2.6.8 3.8z"/></svg><span>${t("review.best_btn")}</span></button>` +
-    `<button class="rcard-btn green" data-act="next" title="${t("review.next")}"><svg viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg><span>${t("review.next")}</span></button>` +
+    `<button class="rcard-btn${showExplain ? " on" : ""}" data-act="explain" title="${t("review.explain")}">${li("bulb")}<span>${t("review.explain")}</span></button>` +
+    `<button class="rcard-btn${R.showBest ? " on" : ""}" data-act="best" title="${t("review.best_btn")}"${noBest ? " disabled" : ""}>${li("target")}<span>${t("review.best_btn")}</span></button>` +
+    `<button class="rcard-btn green" data-act="next" title="${t("review.next")}"><span>${t("review.next")}</span>${li("right")}</button>` +
     `</div>`;
-  const secActions = `<div class="sec-actions">${z ? `<button class="sec-btn" data-act="retry">↻ ${t("review.retry")}</button>` : ""}<button class="sec-btn" data-act="key-prev" title="${t("review.key_prev")}">◀ ${t("review.key")}</button><button class="sec-btn" data-act="key-next" title="${t("review.key_next")}">${t("review.key")} ▶</button></div>`;
+  const secActions = `<div class="sec-actions">${z ? `<button class="sec-btn" data-act="retry">${li("refresh")}${t("review.retry")}</button>` : ""}<button class="sec-btn" data-act="key-prev" title="${t("review.key_prev")}">${li("prev")}${t("review.key")}</button><button class="sec-btn" data-act="key-next" title="${t("review.key_next")}">${t("review.key")}${li("next")}</button></div>`;
   return card + btnRow +
     `<div class="elines" id="elines">${linesHTML(gameFen(g, R.k), 2)}</div><div class="mwrap" id="mwrap">${moveList(g, R.k)}</div>` + graph(g, R.k) + secActions;
 }
 // Update the running review's progress numbers in place. Returns false when the panel is not on screen (then the caller redraws it).
+const jobStep = (done, k) => (done ? li("check") : li("clock")) + t(k);
 function updateJobPanel() {
   const j = R.job, txt = $("jobTxt"), bar = $("jobBar");
   if (!j || !txt || !bar || !$("jobPct")) return false;
@@ -260,8 +257,8 @@ function updateJobPanel() {
   $("jobPct").textContent = (mist ? 100 : pct) + "%";
   bar.style.width = (mist ? 100 : pct) + "%";
   const s1 = $("jobS1"), s2 = $("jobS2");
-  if (s1) { s1.className = i > 0 ? "ok" : ""; s1.textContent = (i > 0 ? "✓" : "○") + " " + t("job.step1"); }
-  if (s2) { s2.className = mist ? "ok" : ""; s2.textContent = (mist ? "✓" : "○") + " " + t("job.step2"); }
+  if (s1) { s1.className = i > 0 ? "ok" : ""; s1.innerHTML = jobStep(i > 0, "job.step1"); }
+  if (s2) { s2.className = mist ? "ok" : ""; s2.innerHTML = jobStep(mist, "job.step2"); }
   const el = $("jobSecs"); if (el) el.textContent = t("job.elapsed", { s: Math.max(0, Math.round((performance.now() - j.t0) / 1000)) });
   return true;
 }
@@ -273,7 +270,7 @@ function unreviewedPanel(g) {
     return coach(`<div class="head"><span class="t"><b>${t("job.title")}</b></span></div><p>${t("job.sub", { engine: esc(API.engine || "Stockfish") })}</p>`) +
       `<div class="prog"><div class="big"><span id="jobTxt">${mist ? t("job.mistakes") : t("job.moves", { i, n })}</span><span id="jobPct">${mist ? 100 : pct}%</span></div>` +
       `<div class="pbar"><i id="jobBar" style="width:${mist ? 100 : pct}%"></i></div>` +
-      `<div class="steps"><div id="jobS1" class="${i > 0 ? "ok" : ""}">${i > 0 ? "✓" : "○"} ${t("job.step1")}</div><div id="jobS2" class="${mist ? "ok" : ""}">${mist ? "✓" : "○"} ${t("job.step2")}</div><div>○ ${t("job.step3")}</div></div>` +
+      `<div class="steps"><div id="jobS1" class="${i > 0 ? "ok" : ""}">${jobStep(i > 0, "job.step1")}</div><div id="jobS2" class="${mist ? "ok" : ""}">${jobStep(mist, "job.step2")}</div><div>${jobStep(false, "job.step3")}</div></div>` +
       `<div class="small muted" id="jobSecs">${t("job.elapsed", { s: secs })}</div></div>` + `<div class="mwrap" id="mwrap">${moveList(g, R.k)}</div>`;
   }
   return coach(`<div class="head"><span class="t"><b>${t(r === "W" ? "res.won" : r === "L" ? "res.lost" : "res.draw")}</b> ${esc(howEnded(g.termination))}</span></div>` +
@@ -380,7 +377,7 @@ function summaryPanel(g) {
   // g) secondary buttons
   const n = puzzles.filter((z) => z.g === g).length;
   h += `<div class="sum-btns">` +
-    `<button class="btn sum-sec-btn" data-act="guess">◎ ${t("guess.btn")}</button>` +
+    `<button class="btn sum-sec-btn" data-act="guess">${li("target")}${t("guess.btn")}</button>` +
     (n ? `<button class="btn sum-sec-btn" data-act="practice-game">${tn("practise_n", n)}</button>` : "") +
   `</div>`;
 

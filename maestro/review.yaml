@@ -12,7 +12,7 @@ tags: [engine]
 # the whole game is analysed on the device (about 2.5 min on an emulator); an already reviewed game skips this
 - extendedWaitUntil:
     visible: Game Review
-    timeout: 300000
+    timeout: 480000
 - takeScreenshot: review-summary
 # Start Review floats at the bottom: in reach right away, no scrolling (the count-up animation may eat the first tap)
 - assertVisible: Start Review

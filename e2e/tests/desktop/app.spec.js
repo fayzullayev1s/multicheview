@@ -73,7 +73,8 @@ test("settings: a board colour and the language are kept after a reload", async 
   await page.locator('[data-set-theme]:not(.on)').first().click();
   const theme = await state(page, () => Settings.theme);
   await page.locator('[data-set-tab="interface"]').click();
-  await page.locator('[data-lang="uz"]').first().click();
+  await page.locator('[data-pick-lang]').click();                                  // a dropdown, like the theme's
+  await page.locator('.menu.open [data-pick]', { hasText: "O‘zbekcha" }).click();
   await expect.poll(() => state(page, () => Settings.lang)).toBe("uz");
   await page.reload();
   await open(page, "#/settings");
@@ -81,4 +82,31 @@ test("settings: a board colour and the language are kept after a reload", async 
   const uz = await state(page, () => I18N.uz["nav.history"]);
   await expect(page.locator('.navi[data-route="history"] .lbl')).toHaveText(uz);
   expect(uz).not.toBe(await state(page, () => I18N.en["nav.history"]));
+});
+
+test("settings open over the page and Escape gives the same page back; the rail's marker follows the page", async ({ page }) => {
+  await open(page);
+  await page.locator(".hrow").first().waitFor();
+  await page.locator('.navi[data-route="settings"]').click();
+  await expect(page.locator("#setOverlay")).toHaveClass(/open/);
+  await expect(page.locator(".hrow").first()).toBeVisible();                        // the history stays under it
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#setOverlay")).not.toHaveClass(/open/);
+  expect(await state(page, () => App.route)).toBe("history");
+  expect(await page.evaluate(() => location.hash)).toBe("#/history");
+  await page.locator('.navi[data-route="insights"]').click();
+  await expect(page.locator('.navi[data-route="insights"]')).toHaveClass(/on/);
+  await expect.poll(async () => { const g = await page.locator("#side > .glider").boundingBox(), b = await page.locator('.navi[data-route="insights"]').boundingBox(); return Math.abs(g.y - b.y) < 1; }).toBe(true);
+});
+
+test("the theme dropdown: light, dark and the system's own", async ({ page }) => {
+  await open(page, "#/settings");
+  await page.locator('[data-set-tab="interface"]').click();
+  const pick = async (v) => { await page.locator("[data-pick-theme]").click(); await page.locator(".menu.open [data-pick]").nth(["system", "dark", "light"].indexOf(v)).click(); };
+  await pick("light"); await expect(page.locator("body")).toHaveClass(/light/);
+  await pick("dark"); await expect(page.locator("body")).not.toHaveClass(/light/);
+  await page.emulateMedia({ colorScheme: "light" }); await pick("system");
+  await expect(page.locator("body")).toHaveClass(/light/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).not.toHaveClass(/light/);
 });

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prepare (and optionally publish) a Multichess release in the public releases repo.
+"""Prepare (and optionally publish) a MultiP-awn release in the public releases repo.
 
     python release.py             # writes dist/latest.yml and dist/latest-mac.yml for the version in version.py
     python release.py --publish   # ... and creates the GitHub release with the installers + the two yml files
 
-Needs dist/Multichess-Setup-<v>.exe (built on Windows) and dist/Multichess-<v>.dmg (built on macOS); the Linux
-AppImages (Multichess-<v>-x86_64.AppImage / -aarch64.AppImage) are included when present. The notes come from
-the "## Multichess <v>" section of RELEASE_NOTES.md. The in-app updater reads latest.yml / latest-mac.yml (see updater.py).
+Needs dist/MultiP-awn-Setup-<v>.exe (built on Windows) and dist/MultiP-awn-<v>.dmg (built on macOS); the Linux
+AppImages (MultiP-awn-<v>-x86_64.AppImage / -aarch64.AppImage) are included when present. The notes come from
+the "## MultiP-awn <v>" section of RELEASE_NOTES.md. The in-app updater reads latest.yml / latest-mac.yml (see updater.py).
 """
 import base64
 import datetime
@@ -26,9 +26,9 @@ REPO = updater.REPO
 
 def notes(version):
     text = open(os.path.join(HERE, "RELEASE_NOTES.md"), encoding="utf-8").read()
-    m = re.search(r"^## Multichess " + re.escape(version) + r"\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    m = re.search(r"^## MultiP-awn " + re.escape(version) + r"\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
-        sys.exit(f"RELEASE_NOTES.md has no '## Multichess {version}' section")
+        sys.exit(f"RELEASE_NOTES.md has no '## MultiP-awn {version}' section")
     body = m.group(1).strip()
     points = [ln for ln in body.splitlines() if ln.strip().startswith("-")]
     if not 1 <= len(points) <= 3:
@@ -49,8 +49,8 @@ def main():
     body = notes(V)
     assets = []
     # Windows and macOS are required; the Linux AppImages (one per CPU) are added when they have been built
-    builds = [(f"Multichess-Setup-{V}.exe", "latest.yml", True), (f"Multichess-{V}.dmg", "latest-mac.yml", True),
-              (f"Multichess-{V}-x86_64.AppImage", "latest-linux.yml", False), (f"Multichess-{V}-aarch64.AppImage", "latest-linux-arm64.yml", False)]
+    builds = [(f"MultiP-awn-Setup-{V}.exe", "latest.yml", True), (f"MultiP-awn-{V}.dmg", "latest-mac.yml", True),
+              (f"MultiP-awn-{V}-x86_64.AppImage", "latest-linux.yml", False), (f"MultiP-awn-{V}-aarch64.AppImage", "latest-linux-arm64.yml", False)]
     for name, yml, required in builds:
         p = os.path.join(DIST, name)
         if not os.path.isfile(p):
@@ -63,7 +63,7 @@ def main():
         assets += [p, y]
         print("wrote", y)
     if "--publish" in sys.argv:
-        cmd = ["gh", "release", "create", f"v{V}", "--repo", REPO, "--title", f"Multichess {V}", "--notes", body, "--latest"] + assets
+        cmd = ["gh", "release", "create", f"v{V}", "--repo", REPO, "--title", f"MultiP-awn {V}", "--notes", body, "--latest"] + assets
         print(" ".join(cmd[:8]), "... +", len(assets), "files")
         subprocess.check_call(cmd)
 

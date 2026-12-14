@@ -90,7 +90,7 @@ function apPreviewLabel() {
   if (apTab === "presets") { if (apPE) return esc(apPE.name || ""); const p = allPresets().find(isOnPreset); return p ? esc(presetName(p)) : ""; }
   return boardName(L.theme);
 }
-const eyeOffIcon = () => `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.2M6.3 6.3C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7 1.7 0 3.3-.5 4.7-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+const eyeOffIcon = () => li("eye", "big");
 
 // Re-rendering the page would restart the preview; instead the new preview fades in over the old one.
 function apRefreshPreview() {
@@ -134,17 +134,17 @@ function apBoardsHTML() {
     const k = "custom:" + cb.id, on = Settings.theme === k, nm = esc(boardName(k));
     return `<div class="ap-bt-wrap"><button class="ap-bt ap-bt-custom${on ? " on" : ""}" data-set-theme="${k}" title="${nm}" aria-label="${nm}">` +
       [0, 1, 1, 0].map((dk) => `<i style="background:${swatchBg(dk ? cb.d : cb.l)}"></i>`).join("") + (on ? checkIcon() : "") + "</button>" +
-      `<span class="ap-bt-pen" data-ap-cb="${esc(cb.id)}" role="button" title="${esc(t("ap.cb.title"))}">✎</span></div>`;
+      `<span class="ap-bt-pen" data-ap-cb="${esc(cb.id)}" role="button" title="${esc(t("ap.cb.title"))}">${li("pencil")}</span></div>`;
   }).join("");
-  h += `<button class="ap-bt ap-bt-custom" data-ap-cb="new" title="${esc(t("ap.cb.title"))}" aria-label="${esc(t("ap.cb.title"))}"><span class="ap-bt-plus">+</span></button>`;
+  h += `<button class="ap-bt ap-bt-custom" data-ap-cb="new" title="${esc(t("ap.cb.title"))}" aria-label="${esc(t("ap.cb.title"))}"><span class="ap-bt-plus">${li("plus")}</span></button>`;
   return `<div class="ap-bgrid">${h}</div>`;
 }
-const checkIcon = () => `<span class="ap-check"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
+const checkIcon = () => `<span class="ap-check">${li("check")}</span>`;
 function apCustomBoardHTML() {
   const cur = apCB[apCB.sel], pct = Math.round(hexAlpha(cur) * 100);
   const sq = (k) => `<button class="ap-cb-sq${apCB.sel === k ? " on" : ""}" data-ap-cb-sq="${k}"><i style="background:${swatchBg(apCB[k])}"></i><span><b>${t("ap.cb." + (k === "l" ? "light" : "dark"))}</b><code>${apCB[k]}</code></span></button>`;
   return `<div class="ap-ed">
-    <div class="ap-ed-top"><button class="ap-back" data-ap-cb-cancel="1" aria-label="${esc(t("cancel"))}">‹</button><b>${t("ap.cb.title")}</b></div>
+    <div class="ap-ed-top"><button class="ap-back" data-ap-cb-cancel="1" aria-label="${esc(t("cancel"))}">${li("back")}</button><b>${t("ap.cb.title")}</b></div>
     <div class="ap-cb-pick">${sq("l")}${sq("d")}</div>
     <div class="ap-cb-row"><input type="color" class="ap-cb-color" data-ap-cb-color="1" value="${hexRGB(cur)}"><input type="text" class="ap-cb-hex" data-ap-cb-hex="1" value="${cur}" maxlength="9" spellcheck="false" autocomplete="off"></div>
     <div class="ap-cb-alpha"><span>${t("ap.cb.opacity")}</span><input type="range" class="ap-alpha" min="0" max="100" step="1" value="${pct}" data-ap-cb-alpha="1" style="--a-col:${hexRGB(cur)}" aria-label="${esc(t("ap.cb.opacity"))}"><b data-ap-cb-pct="1">${pct}%</b></div>
@@ -158,14 +158,14 @@ function apBackgroundHTML() {
   const keys = Object.keys(BACKGROUNDS).concat(apScenes().map((s) => "scene:" + s));
   let h = keys.map((k) => `<button class="ap-bgrow${(Settings.bg || "none") === k ? " on" : ""}" data-set-bg="${k}" style="background:${bgCss(k, true)}"><span>${esc(bgName(k))}</span></button>`).join("");
   h += customBgKeys().map((k) => `<div class="ap-bgrow-wrap"><button class="ap-bgrow${Settings.bg === k ? " on" : ""}" data-set-bg="${k}" style="background:${bgCss(k)}"><span>${esc(bgName(k))}</span></button>` +
-    `<span class="bgsw-del" data-bg-del="${k.slice(7)}" role="button" title="${esc(t("bg.delete"))}">✕</span></div>`).join("");
+    `<span class="bgsw-del" data-bg-del="${k.slice(7)}" role="button" title="${esc(t("bg.delete"))}">${li("x")}</span></div>`).join("");
   h += `<label class="ap-bgrow ap-bgup"><span>+ ${t("bg.upload")}</span><input type="file" accept="image/*" id="bgFile" hidden></label>`;
   return `<div class="ap-bglist">${h}</div>`;
 }
 function apBackgroundSliders() {
   return `<div class="set-group ap-under">
-    ${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`)}
-    ${(Settings.bg || "").startsWith("custom:") ? ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) : ""}
+    ${ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim">`)}
+    ${(Settings.bg || "").startsWith("custom:") ? ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur">`) : ""}
   </div>`;
 }
 const allPresets = () => PRESETS.map((p) => Object.assign({ builtin: true }, p)).concat((Settings.presets || []).map((p) => Object.assign({}, p)));
@@ -181,11 +181,11 @@ function apPresetsHTML() {
   if (apPE) return apPresetEditorHTML();
   let h = allPresets().map((p) => {
     const key = (p.builtin ? "b:" : "c:") + p.id;
-    const del = p.builtin ? "" : `<span class="ap-pr-x" data-ap-pe-del="${esc(p.id)}" role="button" title="${esc(t("ap.pe.delete"))}">✕</span>`;
+    const del = p.builtin ? "" : `<span class="ap-pr-x" data-ap-pe-del="${esc(p.id)}" role="button" title="${esc(t("ap.pe.delete"))}">${li("x")}</span>`;
     return `<div class="ap-pr-wrap"><button class="ap-pr${isOnPreset(p) ? " on" : ""}" data-ap-preset="${esc(key)}">${presetMini(p)}<span class="ap-pr-name">${esc(presetName(p))}</span></button>` +
-      `<span class="ap-pr-ed" data-ap-pe-edit="${esc(key)}" role="button" title="${esc(t("ap.pe.edit"))}">✎</span>${del}</div>`;
+      `<span class="ap-pr-ed" data-ap-pe-edit="${esc(key)}" role="button" title="${esc(t("ap.pe.edit"))}">${li("pencil")}</span>${del}</div>`;
   }).join("");
-  h += `<div class="ap-pr-wrap"><button class="ap-pr ap-pr-new" data-ap-pe-new="1"><span class="ap-pr-prev"><span class="ap-bt-plus">+</span></span><span class="ap-pr-name">${t("ap.custom")}</span></button></div>`;
+  h += `<div class="ap-pr-wrap"><button class="ap-pr ap-pr-new" data-ap-pe-new="1"><span class="ap-pr-prev"><span class="ap-bt-plus">${li("plus")}</span></span><span class="ap-pr-name">${t("ap.custom")}</span></button></div>`;
   return `<div class="ap-prgrid">${h}</div>`;
 }
 function apPresetEditorHTML() {
@@ -195,7 +195,7 @@ function apPresetEditorHTML() {
   const bgs = Object.keys(BACKGROUNDS).concat(apScenes().map((s) => "scene:" + s), customBgKeys()).map((k) => opt(k, bgName(k), apPE.bg)).join("");
   const mine = (Settings.presets || []).some((p) => p.id === apPE.id);
   return `<div class="ap-ed">
-    <div class="ap-ed-top"><button class="ap-back" data-ap-pe-cancel="1" aria-label="${esc(t("cancel"))}">‹</button><b>${t(mine ? "ap.pe.title_edit" : "ap.pe.title")}</b></div>
+    <div class="ap-ed-top"><button class="ap-back" data-ap-pe-cancel="1" aria-label="${esc(t("cancel"))}">${li("back")}</button><b>${t(mine ? "ap.pe.title_edit" : "ap.pe.title")}</b></div>
     <label class="ap-field"><span>${t("ap.pe.name")}</span><input type="text" class="modal-in" data-ap-pe-name="1" maxlength="28" value="${esc(apPE.name)}"></label>
     <label class="ap-field"><span>${t("ap.tab.boards")}</span><select class="ap-select" data-ap-pe-field="theme">${boards}</select></label>
     <label class="ap-field"><span>${t("ap.tab.pieces")}</span><select class="ap-select" data-ap-pe-field="pieces">${sets}</select></label>

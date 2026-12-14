@@ -4,7 +4,7 @@
 # The older drawn SVG scenes are removed once the photos are in place.
 cd "$(dirname "$0")" || exit 1
 mkdir -p backgrounds
-UA="Multichess/0.1 (personal chess trainer; photo wallpapers from Wikimedia Commons)"
+UA="MultiP-awn/0.1 (personal chess trainer; photo wallpapers from Wikimedia Commons)"
 ok=0
 while IFS='|' read -r stem file; do
   [ -z "$stem" ] && continue

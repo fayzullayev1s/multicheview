@@ -8,10 +8,10 @@
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Multichess"
+        android:label="MultiP-awn"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Multichess">
+        android:theme="@style/Theme.MultiPawn">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"

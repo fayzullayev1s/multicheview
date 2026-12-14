@@ -3,13 +3,12 @@
 import base64
 import json
 import os
+import re
 
 import chess.svg
 
-from lightmode import light_css
-
 HERE = os.path.dirname(os.path.abspath(__file__))
-JS_ORDER = ["core.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "appearance.js", "sidebar.js", "views.js"]
+JS_ORDER = ["core.js", "motion.js", "sound.js", "board.js", "net.js", "review.js", "practice.js", "puzzles.js", "srs.js", "play.js", "insights2.js", "appearance.js", "sidebar.js", "views.js"]
 
 
 def read(*p):
@@ -23,6 +22,16 @@ def pieces():
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">{g}</svg>'
         out[sym] = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
     return out
+
+
+def icons():
+    """ui/icons.json: the inside of every line icon (24 x 24). The shell names them as {{ic:name}}, the scripts as li("name")."""
+    return json.loads(read("ui", "icons.json"))
+
+
+def logo():
+    with open(os.path.join(HERE, "assets", "logo-ui.png"), "rb") as f:
+        return "data:image/png;base64," + base64.b64encode(f.read()).decode()
 
 
 def translations(mobile=False):
@@ -60,13 +69,13 @@ def main(mobile=False, out=None, phone_ui=False):
     js = "\n".join(read(*f) for f in files)
     if mobile:
         js = js.replace("/*__COACH_EN__*/null", read("i18n", "coach_en.json").strip())
-    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__I18N__*/null", json.dumps(translations(phone_ui), ensure_ascii=False))
-    html = read("ui", "shell.html")
+    js = js.replace("/*__PIECES__*/null", json.dumps(pieces())).replace("/*__IC__*/null", json.dumps(icons())).replace("/*__I18N__*/null", json.dumps(translations(phone_ui), ensure_ascii=False))
+    shapes = icons()
+    html = re.sub(r"\{\{ic:(\w+)\}\}", lambda m: f'<svg class="i" viewBox="0 0 24 24">{shapes[m.group(1)]}</svg>', read("ui", "shell.html"))
+    html = html.replace("/*__LOGO__*/", logo())
     css = read("ui", "styles.css")
     if phone_ui:
-        css = css + light_css(css) + read("mobile", "mobile.css")   # the phone styles carry their own light colours
-    else:
-        css = css + light_css(css)
+        css += read("mobile", "mobile.css")
     html = html.replace("/*__CSS__*/", css).replace("/*__RULES__*/", read("rules.js").replace("</", "<\\/"))
     html = html.replace("/*__JS__*/", js.replace("</script", "<\\/script"))
     out = out or os.path.join(HERE, "review.html")

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Multichess</title>
+<meta name="color-scheme" content="dark light">
+<title>MultiP-awn</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>/*__CSS__*/</style>
 </head>
@@ -12,41 +12,32 @@
 <div id="bgLayer" class="bg-layer"></div>
 <div class="shell">
   <nav class="side" id="side">
-    <div class="logo"><span class="mark" id="logoMark"></span><span>Multi<b>chess</b></span></div>
-    <button class="navi" data-route="history"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z"/></svg><span class="lbl" data-i18n="nav.history"></span></button>
-    <button class="navi" data-route="play"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 2 5.2c1.3.8 2 2 2 3.3h-2.2l1.2 5H9l1.2-5H8c0-1.3.7-2.5 2-3.3A3 3 0 0 1 12 3zM6 18h12v3H6z"/></svg><span class="lbl" data-i18n="nav.play"></span></button>
-    <button class="navi" data-route="puzzles" id="navPuzzles" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.5h1.5a2.5 2.5 0 0 1 0 5H2V19c0 1.1.9 2 2 2h3.5v-1.5a2.5 2.5 0 0 1 5 0V21H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg><span class="lbl" data-i18n="nav.puzzles"></span><span class="srs-badge" id="srsNavBadge" hidden></span></button>
-    <div id="puzzlesFlyout" class="pz-flyout" role="menu" aria-label="Puzzles" hidden>
-      <button class="pz-flyout-item" data-route="puzzles" role="menuitem">
-        <svg class="pz-flyout-ic" viewBox="0 0 28 28" width="28" height="28" fill="none"><path d="M22.5 12.5H21V8a2 2 0 0 0-2-2h-4.5V4.2a2.7 2.7 0 1 0-5.4 0V6H4.5a2 2 0 0 0-2 2v4.5H4a2.7 2.7 0 0 1 0 5.4h-1.5V22a2 2 0 0 0 2 2H9v-1.5a2.7 2.7 0 0 1 5.4 0V24H19a2 2 0 0 0 2-2v-4.5h1.5a2.7 2.7 0 1 0 0-5.4z" fill="#f97316"/><path d="M11.8 6a2.7 2.7 0 1 1 5.4 0H19a2 2 0 0 1 2 2v4.5h1.5a2.7 2.7 0 0 1 2.7 2.7c0 1.2-.8 2.2-1.9 2.5L21 8H9l2.8-2z" fill="#fb923c" opacity="0.6"/><circle cx="14" cy="4.2" r="1.3" fill="#fdba74"/><circle cx="23.5" cy="15.2" r="1.3" fill="#fdba74"/></svg>
-        <span class="pz-flyout-lbl" data-i18n="nav.puzzles"></span>
-        <span class="srs-badge" id="srsFlyoutBadge" hidden></span>
-      </button>
-      <button class="pz-flyout-item" data-route="daily" role="menuitem">
-        <svg class="pz-flyout-ic" viewBox="0 0 28 28" width="28" height="28" fill="none"><rect x="3" y="5" width="22" height="20" rx="4" fill="#22c55e"/><path d="M3 9a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v3H3V9z" fill="#15803d"/><rect x="7" y="3" width="2.5" height="4" rx="1.2" fill="#e2e8f0"/><rect x="18.5" y="3" width="2.5" height="4" rx="1.2" fill="#e2e8f0"/><path d="M16.5 17h-.8v-1.8a1 1 0 0 0-1-1h-1.8v-.5a1.2 1.2 0 1 0-2.4 0v.5H8.7a1 1 0 0 0-1 1v1.8h.5a1.2 1.2 0 1 1 0 2.4h-.5V21a1 1 0 0 0 1 1h1.8v-.5a1.2 1.2 0 1 1 2.4 0v.5h1.8a1 1 0 0 0 1-1v-1.8h.8a1.2 1.2 0 1 0 0-2.4z" fill="#ffffff"/></svg>
-        <span class="pz-flyout-lbl" data-i18n="nav.daily"></span>
-      </button>
-      <button class="pz-flyout-item" data-route="rush" role="menuitem">
-        <svg class="pz-flyout-ic" viewBox="0 0 28 28" width="28" height="28" fill="none"><path d="M2 9h6M1 14h5M2.5 19h7" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/><path d="M5 11h4M3 16.5h5" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/><path d="M23 13h-1.5V9a2 2 0 0 0-2-2h-4.2V5a2.4 2.4 0 1 0-4.8 0v2H11a2 2 0 0 0-2 2v4h1a2.4 2.4 0 1 1 0 4.8h-1V21a2 2 0 0 0 2 2h4.5v-1a2.4 2.4 0 1 1 4.8 0v1H20a2 2 0 0 0 2-2v-4h1a2.4 2.4 0 1 0 0-4.8z" fill="#f59e0b"/><path d="M12.5 7h4v2h-4zM20 13h2v4h-2z" fill="#fbbf24"/><path d="M23.5 8c.5-1.5 2-2.5 2.5-3.5-.8 1.5-.5 2.5-.5 3.5h-2z" fill="#ef4444"/></svg>
-        <span class="pz-flyout-lbl" data-i18n="nav.rush"></span>
-      </button>
-      <button class="pz-flyout-item" data-route="battle" role="menuitem">
-        <svg class="pz-flyout-ic" viewBox="0 0 28 28" width="28" height="28" fill="none"><path d="M14 2.5c5.5 0 10.5 2 10.5 7.5 0 8.5-7 13.5-10.5 15.5C10.5 23.5 3.5 18.5 3.5 10c0-5.5 5-7.5 10.5-7.5z" fill="#10b981"/><path d="M14 4.5c4.5 0 8.5 1.6 8.5 6 0 7-5.5 11.2-8.5 13-3-1.8-8.5-6-8.5-13 0-4.4 4-6 8.5-6z" fill="#059669"/><line x1="8.5" y1="8" x2="19.5" y2="19" stroke="#f1f5f9" stroke-width="2.2" stroke-linecap="round"/><line x1="19.5" y1="8" x2="8.5" y2="19" stroke="#f1f5f9" stroke-width="2.2" stroke-linecap="round"/><line x1="7" y1="17.5" x2="10" y2="20.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><line x1="21" y1="17.5" x2="18" y2="20.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><circle cx="7" cy="20.5" r="1.2" fill="#d97706"/><circle cx="21" cy="20.5" r="1.2" fill="#d97706"/></svg>
-        <span class="pz-flyout-lbl" data-i18n="nav.battle"></span>
-      </button>
-      <button class="pz-flyout-item" data-route="custom" role="menuitem">
-        <svg class="pz-flyout-ic" viewBox="0 0 28 28" width="28" height="28" fill="none"><path d="M3 7.5a2 2 0 0 1 2-2h8.5v16.5H5a2 2 0 0 1-2-2V7.5z" fill="#78350f"/><path d="M25 7.5a2 2 0 0 0-2-2h-8.5v16.5H23a2 2 0 0 0 2-2V7.5z" fill="#78350f"/><path d="M4.5 7a1.5 1.5 0 0 1 1.5-1.5H13.5v15H6a1.5 1.5 0 0 1-1.5-1.5V7z" fill="#fef3c7"/><path d="M23.5 7a1.5 1.5 0 0 0-1.5-1.5H14.5v15H22a1.5 1.5 0 0 0 1.5-1.5V7z" fill="#fde68a"/><line x1="14" y1="5.5" x2="14" y2="21" stroke="#92400e" stroke-width="1.5"/><line x1="6.5" y1="10" x2="11.5" y2="10" stroke="#d97706" stroke-width="1.2" stroke-linecap="round"/><line x1="6.5" y1="13" x2="11.5" y2="13" stroke="#d97706" stroke-width="1.2" stroke-linecap="round"/><line x1="16.5" y1="10" x2="21.5" y2="10" stroke="#d97706" stroke-width="1.2" stroke-linecap="round"/><line x1="16.5" y1="13" x2="21.5" y2="13" stroke="#d97706" stroke-width="1.2" stroke-linecap="round"/></svg>
-        <span class="pz-flyout-lbl" data-i18n="nav.custom"></span>
-      </button>
-    </div>
-    <button class="navi" data-route="insights"><svg viewBox="0 0 24 24"><path d="M3 3h2v16h16v2H3zM7 14l4-4 3 3 5-6 1.5 1.3L14 16l-3-3-2.6 2.6z"/></svg><span class="lbl" data-i18n="nav.insights"></span></button>
+    <div class="logo"><img id="logoMark" src="/*__LOGO__*/" alt="MultiP-awn" draggable="false"></div>
+    <button class="navi" data-route="history">{{ic:history}}<span class="lbl" data-i18n="nav.history"></span></button>
+    <button class="navi" data-route="play">{{ic:play}}<span class="lbl" data-i18n="nav.play"></span></button>
+    <button class="navi" data-route="puzzles" id="navPuzzles">{{ic:puzzles}}<span class="lbl" data-i18n="nav.puzzles"></span><span class="srs-badge" id="srsNavBadge" hidden></span></button>
+    <button class="navi" data-route="insights">{{ic:insights}}<span class="lbl" data-i18n="nav.insights"></span></button>
     <div class="grow1"></div>
-    <button class="navi" data-route="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span class="lbl" data-i18n="nav.settings"></span></button>
-    <div id="accountPopup" class="acc-popup" role="menu" aria-label="Accounts" hidden></div>
     <div class="me" id="meChip" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false"></div>
+    <button class="navi" data-route="settings">{{ic:settings}}<span class="lbl" data-i18n="nav.settings"></span></button>
   </nav>
 
-  <main class="main">
+  <main class="main" id="main">
+    <header class="bar" id="bar">
+      <div class="bar-l"><h1 id="barTitle"></h1></div>
+      <div class="bar-c">
+        <div class="bar-mid" id="barMid"></div>
+        <div class="chips" id="puzzlesFlyout">
+          <button class="pz-flyout-item chip" data-route="puzzles">{{ic:puzzles}}<span class="pz-flyout-lbl" data-i18n="nav.puzzles"></span><span class="srs-badge" id="srsFlyoutBadge" hidden></span></button>
+          <button class="pz-flyout-item chip" data-route="daily">{{ic:daily}}<span class="pz-flyout-lbl" data-i18n="nav.daily"></span></button>
+          <button class="pz-flyout-item chip" data-route="rush">{{ic:rush}}<span class="pz-flyout-lbl" data-i18n="nav.rush"></span></button>
+          <button class="pz-flyout-item chip" data-route="battle">{{ic:battle}}<span class="pz-flyout-lbl" data-i18n="nav.battle"></span></button>
+          <button class="pz-flyout-item chip" data-route="custom">{{ic:custom}}<span class="pz-flyout-lbl" data-i18n="nav.custom"></span></button>
+        </div>
+      </div>
+      <div class="bar-r" id="barRight"></div>
+    </header>
+    <div class="views" id="views">
     <section class="view" id="vWelcome"></section>
     <section class="view" id="vPage"><div class="page" id="page"></div></section>
     <section class="view" id="vBoard">
@@ -71,22 +62,25 @@
           <div class="pcta" id="pcta"></div>
           <div class="pfoot">
             <div class="nav">
-              <button class="btn icon" id="nFirst" data-i18n-title="key.first"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zm3.5 7L18 5v14z"/></svg></button>
-              <button class="btn icon" id="nPrev" data-i18n-title="key.prev"><svg viewBox="0 0 24 24"><path d="M15.5 5v14L7 12z"/></svg></button>
-              <button class="btn icon" id="nPlay" data-i18n-title="key.auto"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
-              <button class="btn icon" id="nNext" data-i18n-title="key.next"><svg viewBox="0 0 24 24"><path d="M8.5 5v14l8.5-7z"/></svg></button>
-              <button class="btn icon" id="nLast" data-i18n-title="key.last"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM14.5 12L6 19V5z"/></svg></button>
+              <button class="btn icon" id="nFirst" data-i18n-title="key.first">{{ic:first}}</button>
+              <button class="btn icon" id="nPrev" data-i18n-title="key.prev">{{ic:prev}}</button>
+              <button class="btn icon" id="nPlay" data-i18n-title="key.auto"><svg class="i" viewBox="0 0 24 24" id="playIcon"></svg></button>
+              <button class="btn icon" id="nNext" data-i18n-title="key.next">{{ic:next}}</button>
+              <button class="btn icon" id="nLast" data-i18n-title="key.last">{{ic:last}}</button>
             </div>
           </div>
           <div class="pfoot2" id="pfoot2">
-            <button class="ft" id="bFlip"><svg viewBox="0 0 24 24"><path d="M7 7h10V4l4 4-4 4V9H7zm10 10H7v3l-4-4 4-4v3h10z"/></svg><span data-i18n="ft.flip"></span></button>
-            <button class="ft" id="bSound"><svg viewBox="0 0 24 24" id="sndIcon"></svg><span data-i18n="ft.sound"></span></button>
+            <button class="ft" id="bFlip">{{ic:flip}}<span data-i18n="ft.flip"></span></button>
+            <button class="ft" id="bSound"><svg class="i" viewBox="0 0 24 24" id="sndIcon"></svg><span data-i18n="ft.sound"></span></button>
           </div>
         </aside>
       </div>
     </section>
+    </div>
   </main>
 </div>
+<div id="accountPopup" class="acc-popup menu" role="menu" aria-label="Accounts" hidden></div>
+<div class="backdrop" id="setOverlay" inert><div class="modal setbox" id="setBox" role="dialog" aria-modal="true"></div></div>
 <div id="toastHost"></div>
 <script>/*__RULES__*/</script>
 <script>/*__JS__*/</script>

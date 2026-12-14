@@ -45,8 +45,8 @@ function showGuess(mot, snd) {
     fen = G.guess.fen;
     const tint = G.cls ? "tint:" + CLS[G.cls].color : "last"; hl[G.guess.uci.slice(0, 2)] = [tint]; hl[G.guess.uci.slice(2, 4)] = [tint];
     if (G.cls) { bdg = badge(G.cls, G.guess.uci.slice(2, 4)); if (["brilliant", "great", "best", "excellent"].includes(G.cls)) burst = { sq: G.guess.uci.slice(2, 4), color: CLS[G.cls].color }; }
-    if (p.best && p.best !== G.guess.uci) arrows.push({ from: p.best.slice(0, 2), to: p.best.slice(2, 4), color: "#81b64c" });
-    if (p.uci !== G.guess.uci && p.uci !== p.best) arrows.push({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), color: "#4aa3df" });
+    if (p.best && p.best !== G.guess.uci) arrows.push({ from: p.best.slice(0, 2), to: p.best.slice(2, 4), color: "#4caf7d" });
+    if (p.uci !== G.guess.uci && p.uci !== p.best) arrows.push({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), color: "#5aa2f0" });
   } else if (R.k > 0) { const l = g.plies[R.k - 1]; hl[l.uci.slice(0, 2)] = ["last"]; hl[l.uci.slice(2, 4)] = ["last"]; }
   Board.setInteractive(G.phase === "ask" ? { pos: P0(fen), onMove: onGuessMove } : null);
   Board.render(Object.assign({ fen, flip, hl, arrows, badge: bdg, burst }, mot || {}));
@@ -192,7 +192,7 @@ function solvePanel() {
     h += dailyHeaderHTML();
   } else if (!retry) {
     const total = puzzles.length, sol = puzzles.filter((q) => solved[q.id]).length;
-    h += `<div style="display:flex;justify-content:space-between;align-items:baseline"><h3>${t("prac.title")}</h3><span class="small muted">${t("prac.solved", { a: sol, n: total })}</span></div>` +
+    h += `<div class="hrowx"><h3>${t("prac.title")}</h3><span class="small muted">${t("prac.solved", { a: sol, n: total })}</span></div>` +
       `<div class="pbar"><i style="width:${total ? (100 * sol) / total : 0}%"></i></div>` +
       (typeof srsPracticeHeaderHTML === "function" ? srsPracticeHeaderHTML() : "") +
       filtersHTML();
@@ -209,13 +209,13 @@ function solvePanel() {
     const head = P.result === "best" ? `${ic("best")}<span class="t"><b>${esc(best)}</b> ${t("review.is")} ${clsVerdict("best")}</span>`
       : P.result === "alt" ? `${ic("excellent")}<span class="t">${t("prac.alt", { best: "<b>" + esc(best) + "</b>" })}</span>`
       : `<span class="t">${t("review.best_was", { san: "<b>" + esc(best) + "</b>" })}</span>`;
-    h += coach(`<div class="head">${head}</div><span class="tbadge" style="background:${THEMES[th].color}">${esc(t("theme." + th))}</span>` +
-      (z.pz.timeTrouble ? `<span class="tbadge" style="background:#6b6864">${t("prac.low_clock")}</span>` : "") +
+    h += coach(`<div class="head">${head}</div><span class="tbadge" style="--c:${THEMES[th].color}">${esc(t("theme." + th))}</span>` +
+      (z.pz.timeTrouble ? `<span class="tbadge">${t("prac.low_clock")}</span>` : "") +
       `<p>${coachText(z.pz)}</p><p>${t("prac.in_game", { san: "<b>" + esc(z.p.san) + "</b>", a: signed(z.pz.evBefore), b: signed(z.pz.evAfter) })}</p>`);
-    h += `<div class="actions"><button class="btn sm" data-act="line-best">▶ ${t("prac.best_line")}</button>${z.pz.refLine.length ? `<button class="btn sm" data-act="line-ref">▶ ${t("prac.why_fails", { san: esc(z.p.san) })}</button>` : ""}</div>`;
+    h += `<div class="actions"><button class="btn sm" data-act="line-best">${li("start")}${t("prac.best_line")}</button>${z.pz.refLine.length ? `<button class="btn sm" data-act="line-ref">${li("start")}${t("prac.why_fails", { san: esc(z.p.san) })}</button>` : ""}</div>`;
   } else {
     const msg = P.wrong ? `<b>${t("prac.wrong")}</b>` : P.tries >= 2 ? t("prac.hinted") : P.tries === 1 ? t("prac.not_quite") : retry ? t("prac.retry_prompt", { san: "<b>" + esc(z.p.san) + "</b>" }) : t("prac.prompt");
-    h += coach(`<div class="head"><span class="t"><b>${t(z.p.w ? "side.white_move" : "side.black_move")}</b></span></div><p>${msg}</p><p class="small" style="color:#77736e">${ctx}${z.myEv >= 200 ? " · " + t("prac.winning") : z.myEv <= -200 ? " · " + t("prac.worse") : ""}</p>`);
+    h += coach(`<div class="head"><span class="t"><b>${t(z.p.w ? "side.white_move" : "side.black_move")}</b></span></div><p>${msg}</p><p class="small muted">${ctx}${z.myEv >= 200 ? " · " + t("prac.winning") : z.myEv <= -200 ? " · " + t("prac.worse") : ""}</p>`);
     h += `<div class="actions"><button class="btn" data-act="hint">${t("prac.hint")} <span class="kbd">H</span></button><button class="btn" data-act="solution">${t("prac.solution")} <span class="kbd">S</span></button>${retry ? `<button class="btn" data-act="back">${t("back")}</button>` : daily ? `<button class="btn" data-act="back-to" data-to="puzzles">${t("back")}</button>` : `<button class="btn" data-act="next-puzzle">${t("prac.skip")}</button>`}</div>`;
   }
   if (!retry && !daily) h += `<div class="small muted">${t("prac.session", { a: P.session.first, n: P.session.seen })}</div>`;

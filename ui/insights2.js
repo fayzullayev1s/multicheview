@@ -208,7 +208,7 @@ function renderTimeCard(gs) {
       <h4>${t("ins.time_spark_title")}</h4>
       <svg viewBox="0 0 ${svgW} ${svgH}" class="ins-spark-svg">
         <line x1="${padL}" y1="${y10.toFixed(1)}" x2="${(padL + plotW).toFixed(1)}" y2="${y10.toFixed(1)}" class="ins-spark-thresh" />
-        <text x="${padL - 6}" y="${(y10 + 3).toFixed(1)}" text-anchor="end" class="ins-spark-lbl" fill="#fa412d">10%</text>
+        <text x="${padL - 6}" y="${(y10 + 3).toFixed(1)}" text-anchor="end" class="ins-spark-lbl" >10%</text>
         <path d="${pathCoords.join(" ")}" class="ins-spark-line" />
         <text x="${padL}" y="${svgH - 4}" class="ins-spark-lbl">1</text>
         <text x="${midX.toFixed(1)}" y="${svgH - 4}" text-anchor="middle" class="ins-spark-lbl">${sparkPoints[midIdx].m}</text>
@@ -233,7 +233,7 @@ function renderTimeCard(gs) {
       <div class="card">
         <b>${avgOverall.toFixed(1)}s</b>
         <span>${t("ins.time_stat_avg")}</span>
-        <span class="sub">${usableMoves.length} moves</span>
+        <span class="sub">${tn("moves_n", usableMoves.length)}</span>
       </div>
     </div>
     ${conclusionHtml}
@@ -287,7 +287,7 @@ function renderTrendsCard(gs) {
     }
   }
 
-  var chipsHtml = `<div class="ins-trend-chips">
+  var chipsHtml = `<div class="ins-trend-chips seg" data-gl="trend">
     <button class="btn sm${trendMetric === "acc" ? " on" : ""}" data-trend="acc">${t("ins.trend_acc")}</button>
     <button class="btn sm${trendMetric === "rating" ? " on" : ""}" data-trend="rating">${t("ins.trend_rating")}</button>
   </div>`;
@@ -298,7 +298,7 @@ function renderTrendsCard(gs) {
         <h3>${t("ins.trend_card")}</h3>
         ${chipsHtml}
       </div>
-      <div class="empty muted" style="padding:28px 10px">${t("ins.trend_empty")}</div>
+      <div class="empty">${t("ins.trend_empty")}</div>
     </div>`;
   }
 
@@ -632,7 +632,7 @@ function renderWeeklyPlanCard(gs) {
   var pillText = tn("ins.plan_done_tasks", doneCount, { a: doneCount, n: chosen.length });
   var allDoneBanner = allDone
     ? `<div class="ins-plan-done-banner">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="#81b64c"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        ${li("check")}
         <span>${t("ins.plan_all_done")}</span>
       </div>`
     : "";
@@ -649,14 +649,6 @@ function renderWeeklyPlanCard(gs) {
   </div>`;
 }
 
-// ================================================================== Main entry point
-function insightsExtra(gs) {
-  if (!gs || !gs.length) return "";
-  var card1 = renderTimeCard(gs);
-  var card2 = renderTrendsCard(gs);
-  var card3 = renderWeeklyPlanCard(gs);
-  return `${card1}${card2}${card3}`;
-}
 
 // ================================================================== Delegated Event Listeners
 if (typeof window !== "undefined" && !window.__insights2_events_registered) {

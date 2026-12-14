@@ -85,7 +85,7 @@ def _fetch(fen):
         return None
     url = f"{ENDPOINT}?fen={urllib.parse.quote(fen)}&moves=0&topGames=0&recentGames=0"
     token = _token or os.environ.get("LICHESS_TOKEN")
-    headers = {"User-Agent": "Multichess/0.1"}
+    headers = {"User-Agent": "MultiP-awn/0.1"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)

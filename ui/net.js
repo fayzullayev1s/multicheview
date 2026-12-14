@@ -59,14 +59,14 @@ function setEval(ev, mate, flip, hidden) {
   const L = $("evL"), whiteAhead = mate != null ? mate > 0 : ev >= 0;
   L.style.opacity = hidden ? 0 : 1; L.textContent = fmtEv(ev, mate);
   const bottom = whiteAhead === !flip;
-  L.style.top = bottom ? "auto" : "5px"; L.style.bottom = bottom ? "5px" : "auto"; L.style.color = whiteAhead ? "#403d39" : "#fff";
+  L.style.top = bottom ? "auto" : "5px"; L.style.bottom = bottom ? "5px" : "auto"; L.style.color = whiteAhead ? "#141416" : "#f4f4f5";
 }
 function tcBase(tc) { const s = tc || ""; if (s.includes("/") || s === "-") return null; const m = /^(\d+)/.exec(s); return m ? +m[1] : null; }
 function clockAt(g, k, white) { let c = tcBase(g.timeControl); for (let i = 0; i < k && i < g.plies.length; i++) { const p = g.plies[i]; if (p.w === white && p.clk != null) c = p.clk; } return c; }
 const fmtClock = (s) => (s == null ? "" : s < 20 ? Math.floor(s / 60) + ":" + (Math.max(0, s) % 60).toFixed(1).padStart(4, "0") : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"));
 function plateHTML(x) {
   return `<div class="pav ${x.white ? "w" : "b"}" style="background-image:url(${pieceSrc(x.white ? "K" : "k")})"></div>` +
-    `<div class="pname">${esc(x.name)}${x.rating && Settings.showRatings !== false ? `<span class="acc">(${esc(x.rating)})</span>` : ""}${x.you ? `<span class="you">${t("you")}</span>` : ""}${x.acc != null ? `<span class="acc">${x.acc.toFixed(1)}%</span>` : ""}${x.thinking ? '<span class="think"><i></i><i></i><i></i></span>' : ""}</div>` +
+    `<div class="pname">${esc(x.name)}${x.rating && Settings.showRatings !== false ? `<span class="acc">${esc(x.rating)}</span>` : ""}${x.you ? `<span class="you">${t("you")}</span>` : ""}${x.acc != null ? `<span class="acc">${x.acc.toFixed(1)}%</span>` : ""}${x.thinking ? '<span class="think"><i></i><i></i><i></i></span>' : ""}</div>` +
     `<div class="clock ${x.white ? "w" : "b"}${x.active ? " on" : ""}${x.clock != null && x.clock < 20 ? " low" : ""}">${fmtClock(x.clock)}</div>`;
 }
 function setPlates(top, bottom) { $("plateTop").innerHTML = plateHTML(top); $("plateBottom").innerHTML = plateHTML(bottom); }
@@ -83,14 +83,12 @@ function toast(html, actions, sticky) {
   clearTimeout(toastTimer);
   const live = $("toastHost").querySelector(".toast[data-live='1']");
   if (live && sticky && !actions) { live.firstElementChild.innerHTML = html; return; }
-  $("toastHost").innerHTML = `<div class="toast" data-live="${sticky && !actions ? 1 : 0}"><div style="flex:1">${html}</div>${(actions || []).map(([l], i) => `<button class="btn sm green" data-toast="${i}" style="font-size:13px;padding:7px 10px">${esc(l)}</button>`).join("")}<button class="btn sm" data-toast="x" aria-label="${t("close")}">✕</button></div>`;
+  $("toastHost").innerHTML = `<div class="toast" data-live="${sticky && !actions ? 1 : 0}"><div class="txt">${html}</div>${(actions || []).map(([l], i) => `<button class="btn sm green" data-toast="${i}">${esc(l)}</button>`).join("")}<button class="iconbtn" data-toast="x" aria-label="${t("close")}">${li("x")}</button></div>`;
   $("toastHost").onclick = (e) => { const b = e.target.closest("[data-toast]"); if (!b) return; if (b.dataset.toast === "x") hideToast(); else actions[+b.dataset.toast][1](); };
   if (!sticky && !actions) toastTimer = setTimeout(hideToast, 4500);
 }
-function hideToast() { $("toastHost").innerHTML = ""; }
+function hideToast() { const n = $("toastHost").querySelector(".toast:not(.out)"); if (!n) return; n.classList.add("out"); setTimeout(() => n.remove(), 170); }
 function drawSoundIcon() {
-  $("sndIcon").innerHTML = Sound.on
-    ? '<path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.5 6a8.5 8.5 0 0 1 0 12l-1.4-1.4a6.5 6.5 0 0 0 0-9.2z"/>'
-    : '<path d="M4 9h4l5-4v14l-5-4H4zM16 9.4l1.4-1.4L19.5 10l2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2.1 2.1L16 13.5l2.1-2.1z"/>';
+  $("sndIcon").innerHTML = Sound.on ? IC.sound : IC.mute;
   $("bSound").classList.toggle("on", Sound.on);
 }

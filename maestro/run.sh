@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Multichess Android end to end on emulators with Maestro (no phone, no clicking by hand).
+# MultiP-awn Android end to end on emulators with Maestro (no phone, no clicking by hand).
 #   maestro/run.sh                     all flows on every running emulator (boots $AVDS first)
 #   maestro/run.sh screens.yaml        one flow
 #   AVDS="Android_13" maestro/run.sh   only these emulators (default: Android_13 Android_9)

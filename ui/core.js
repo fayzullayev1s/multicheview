@@ -1,6 +1,8 @@
 "use strict";
 const PIECES = /*__PIECES__*/null;
 const I18N = /*__I18N__*/null;
+const IC = /*__IC__*/null;                                  // the line icons, ui/icons.json
+const li = (name, cls) => `<svg class="i${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ""}</svg>`;
 const { Position } = Chess;
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -172,6 +174,22 @@ const BACKGROUNDS = {
 // one of your own photos; ids are upload times, so each address is one picture for good (the old photo "0" carries a version)
 const customBgUrl = (id) => `/api/background?id=${id}&v=${id === "0" ? Settings.bgVer || 0 : id}`;
 let lastLook = null;              // theme / pieces / background as last applied, to crossfade only real changes
+// "29 okt 2026": Uzbek month names are our own, not every web view knows them
+const UZ_MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"];
+function fmtDay(d) {
+  if (Settings.lang === "uz") return `${d.getDate()}-${UZ_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  try { return new Intl.DateTimeFormat(Settings.lang, { month: "short", day: "numeric", year: "numeric" }).format(d); } catch (e) { return d.toDateString(); }
+}
+// ---- dark / light / as the system: Settings.darkMode is what is on screen now, Settings.uiTheme what was chosen
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+function uiTheme() { return Settings.uiTheme || (Settings.darkMode === false ? "light" : "dark"); }
+function setUiTheme(v) {
+  Settings.uiTheme = v; const was = Settings.darkMode !== false;
+  Settings.darkMode = v === "system" ? darkScheme.matches : v !== "light";
+  const draw = () => applySettings();
+  if (was !== Settings.darkMode && document.startViewTransition && !document.hidden) document.startViewTransition(draw); else draw();      // the colours melt into each other
+}
+darkScheme.addEventListener("change", () => { if (Settings.uiTheme === "system") setUiTheme("system"); });
 function applySettings() {
   const look = [Settings.theme, JSON.stringify(Settings.customBoards), Settings.pieces, Settings.bg, Settings.bgVer].join("|");
   if (lastLook && lastLook !== look) {

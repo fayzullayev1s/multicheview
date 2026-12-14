@@ -1,4 +1,4 @@
-package app.multichess.android
+package com.multipawn.android
 
 import android.content.Context
 import android.os.Handler

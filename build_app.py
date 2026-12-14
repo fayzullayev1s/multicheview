@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Package Multichess as a desktop app with PyInstaller (run on the target OS).
+"""Package MultiP-awn as a desktop app with PyInstaller (run on the target OS).
 
     python build_app.py --engine /path/to/stockfish[.exe]
 
-macOS   -> dist/Multichess.app   (then ./make_dmg.sh)
-Windows -> dist/Multichess/      (then Inno Setup: installer.iss)
+macOS   -> dist/MultiP-awn.app   (then ./make_dmg.sh)
+Windows -> dist/MultiP-awn/      (then Inno Setup: installer.iss)
 The Stockfish binary you pass is copied into the app, so users install nothing else.
 """
 import argparse
@@ -37,7 +37,7 @@ def main():
     shutil.copy2(args.engine, os.path.join(eng_dir, exe))
     os.chmod(os.path.join(eng_dir, exe), 0o755)
 
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "Multichess",
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "MultiP-awn",
            "--distpath", os.path.join(HERE, "dist"), "--workpath", os.path.join(HERE, "build_app", "work"),
            "--specpath", os.path.join(HERE, "build_app"),
            "--add-data", f"{os.path.join(HERE, 'review.html')}{sep}.",
@@ -45,19 +45,19 @@ def main():
            "--add-data", f"{os.path.join(HERE, 'openings')}{sep}openings",
            "--add-data", f"{os.path.join(HERE, 'i18n')}{sep}i18n",
            "--add-data", f"{os.path.join(HERE, 'pieces')}{sep}pieces",
-           *[x for code in ("EN", "UZ", "RU") for x in ("--add-data", f"{os.path.join(HERE, 'docs', f'Multichess-Piece-Set-Guide-{code}.pdf')}{sep}guides")],
+           *[x for code in ("EN", "UZ", "RU") for x in ("--add-data", f"{os.path.join(HERE, 'docs', f'MultiP-awn-Piece-Set-Guide-{code}.pdf')}{sep}guides")],
            "--add-data", f"{eng_dir}{sep}engine",
            "--collect-submodules", "webview",
            "--hidden-import", "chess.engine", "--hidden-import", "chess.pgn", "--hidden-import", "chess.svg"]
     if sys.platform == "darwin":
-        cmd += ["--osx-bundle-identifier", "app.multichess.desktop"]
+        cmd += ["--osx-bundle-identifier", "com.multipawn.desktop"]
     if args.icon:
         cmd += ["--icon", os.path.abspath(args.icon)]
     cmd.append(os.path.join(HERE, "app.py"))
     print(" ".join(cmd))
     subprocess.check_call(cmd, cwd=HERE)
     if sys.platform == "darwin":
-        stamp_mac_version(os.path.join(HERE, "dist", "Multichess.app"))
+        stamp_mac_version(os.path.join(HERE, "dist", "MultiP-awn.app"))
 
 
 def stamp_mac_version(app):

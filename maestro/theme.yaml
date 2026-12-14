@@ -8,6 +8,7 @@ tags: [smoke]
     timeout: 20000
 - tapOn: Settings
 - tapOn: "Interface.*"   # the row reads "Interface <current theme>"
+- tapOn: "(System|Dark|Light)"      # the theme dropdown, then its menu
 - tapOn: Light
 - takeScreenshot: light-interface
 - back
@@ -16,10 +17,10 @@ tags: [smoke]
     visible: Game history
     timeout: 10000
 - takeScreenshot: light-history
-# the game reviewed by review.yaml: open it, start, two moves in; the coach card is dark here, its text must be light
+# the game reviewed by review.yaml: open it, start, two moves in; the coach card's text must read on it
 - tapOn: "Reviewed.*"
 - tapOn:
-    text: "\\(\\d+\\)"        # the opponent's rating: only game rows have one
+    text: "\\d{3,4}"          # the opponent's rating: only game rows have one
     index: 0
 - extendedWaitUntil:
     visible: Game Review
@@ -41,5 +42,6 @@ tags: [smoke]
 # back to the phone's own theme for the next run
 - tapOn: Settings
 - tapOn: "Interface.*"   # the row reads "Interface <current theme>"
+- tapOn: Light                       # the dropdown shows the current theme
 - tapOn: System
 - back

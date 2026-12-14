@@ -61,10 +61,13 @@ test("arcade: your own dragged move draws the streak, and the last move's square
   const [ax, ay] = await squareCentre(page, "e2"), [bx, by] = await squareCentre(page, "e4");
   await page.mouse.move(ax, ay); await page.mouse.down();
   await page.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 4 }); await page.mouse.move(bx, by, { steps: 4 });
+  // the bot may answer at once and move the highlight on: look at the square in the same moment as the drop
+  const look = page.evaluate(() => new Promise((ok) => { const f = () => { const el = document.querySelector('#board .sq.last[data-sq="e4"]'); if (!el) return requestAnimationFrame(f); const s = getComputedStyle(el, "::after"); ok({ fresh: el.classList.contains("fresh"), bg: s.backgroundColor, sh: s.boxShadow }); }; f(); }));
   await page.mouse.up();
+  const seen = await look;
   await expect(page.locator("#board .mfx .mfx-trail.cy")).toHaveCount(1, { timeout: 500 });   // blue streak behind White's piece
-  await expect(page.locator('#board .sq.last[data-sq="e4"]')).toHaveClass(/fresh/);
-  const after = await page.locator('#board .sq.last[data-sq="e4"]').evaluate((el) => { const s = getComputedStyle(el, "::after"); return { bg: s.backgroundColor, sh: s.boxShadow }; });
+  expect(seen.fresh).toBe(true);
+  const after = seen;
   expect(after.sh).toBe("none");
   expect(after.bg).toMatch(/^rgba\(70, 205, 255, 0\.3/);
 });

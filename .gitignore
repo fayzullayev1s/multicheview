@@ -12,7 +12,7 @@ played.json
 build_app/
 dist/
 *.spec.bak
-multichess.log*
+multip-awn.log*
 # Android: build outputs and the files android/sync.py copies in
 android/.gradle/
 android/build/

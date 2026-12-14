@@ -157,7 +157,8 @@ test("settings > Interface: Light theme and large text are kept after a reload; 
   await open(page, "#/settings");
   await page.locator('.mlnk[data-v="interface"]').click();
   await expect(page.locator(".msbar")).toBeVisible();
-  await page.locator('[data-m="theme"][data-v="light"]').click();
+  await page.locator("[data-pick-theme]").click();                                  // a dropdown: system, dark, light
+  await page.locator(".menu.open [data-pick]").nth(2).click();
   await expect(page.locator("body")).toHaveClass(/light/);
   await page.locator('[data-m="text"][data-v="l"]').click();
   expect(await noSideScroll(page)).toBe(true);
@@ -184,6 +185,7 @@ test("summary: Start Review is in reach without scrolling, and starting it bring
   await page.mouse.wheel(0, 900);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
   expect(await inReach(page, start)).toBe(true);
+  expect((await page.locator("#vBoard .phead").boundingBox()).y).toBe(0);             // the header with the back arrow stays at the top
   await start.click();
   await expect(page.locator(".rcard-actions")).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
@@ -215,7 +217,7 @@ test("play setup: the colour buttons show the app's own king pictures, square, n
   }
 });
 
-test("light theme: the review card's text reads on its dark card", async ({ page }) => {
+test("light theme: the review card's text reads on its card", async ({ page }) => {
   await open(page);
   await page.evaluate(() => { Settings.mTheme = "light"; applySettings(); });
   await page.locator(".mrow:has(.macc)").first().click();

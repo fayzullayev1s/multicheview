@@ -1,4 +1,4 @@
-package app.multichess.android
+package com.multipawn.android
 
 import android.util.Base64
 import android.webkit.JavascriptInterface

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the Linux AppImage on a Linux machine (x86_64 or arm64) from this source folder:   ./build_linux.sh
-# Needs Ubuntu/Debian with sudo and internet. Result: dist/Multichess-<version>-<x86_64|aarch64>.AppImage
+# Needs Ubuntu/Debian with sudo and internet. Result: dist/MultiP-awn-<version>-<x86_64|aarch64>.AppImage
 set -e
 cd "$(dirname "$0")"
 case "$(uname -m)" in
@@ -33,7 +33,7 @@ echo "engine: $ENGINE"
 
 echo "== app"
 venv/bin/python build_app.py --engine "$ENGINE"
-[ -x dist/Multichess/Multichess ] || { echo "build failed: dist/Multichess/Multichess missing"; exit 1; }
+[ -x dist/MultiP-awn/MultiP-awn ] || { echo "build failed: dist/MultiP-awn/MultiP-awn missing"; exit 1; }
 
 echo "== appimage"
 ./make_appimage.sh

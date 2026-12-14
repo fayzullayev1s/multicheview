@@ -1,4 +1,4 @@
 # methods the page calls through addJavascriptInterface
--keepclassmembers class app.multichess.android.** {
+-keepclassmembers class com.multipawn.android.** {
     @android.webkit.JavascriptInterface <methods>;
 }

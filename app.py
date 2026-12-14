@@ -1,4 +1,4 @@
-"""Multichess desktop launcher: starts the local server and shows it in a native window.
+"""MultiP-awn desktop launcher: starts the local server and shows it in a native window.
 
 If the system web view is missing it falls back to the default browser (then the app keeps running until it is killed).
 """
@@ -9,12 +9,22 @@ import threading
 import time
 import webbrowser
 
-import trainer
+import legacy
+import updater
+
+if sys.platform == "darwin" and updater.FROZEN and legacy.rename_mac_app(updater.app_bundle()):
+    sys.exit(0)            # before trainer: importing it already takes over the old data folder
+
+import trainer  # noqa: E402
 
 
 def free_port(preferred=8770):
+    """The page's settings belong to its address, port included, so a different port looks like lost settings. Right after a
+    restart (every update) the old connections still linger on the port: SO_REUSEADDR takes it anyway, unless it is really in use."""
     for port in (preferred, 0):
         s = socket.socket()
+        if sys.platform != "win32":                  # there it would mean "share the port with whoever has it", and lingering is no problem
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", port))
             return s.getsockname()[1]
@@ -60,6 +70,70 @@ def wait_for_browser_page(silence=600, first=120):
             return
 
 
+class Page:
+    """What the page may ask of its window (window.pywebview.api)."""
+    _window = _press = None                      # the underscore keeps pywebview from offering them to the page
+
+    def drag(self):
+        """The Mac window has no title bar: the page's empty top strip moves it, like a title bar would."""
+        import AppKit
+        from PyObjCTools import AppHelper
+
+        def start():
+            if self._press is not None and AppKit.NSEvent.pressedMouseButtons() & 1:       # still held down
+                self._window.native.performWindowDragWithEvent_(self._press)
+        AppHelper.callAfter(start)
+
+    def _watch(self):
+        """Remember the last press: the drag has to start from that very event, and the page's answer comes a moment later."""
+        import AppKit
+
+        def seen(event):
+            self._press = event
+            return event
+        AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(1 << 1, seen)      # left mouse down
+
+    def zoom(self):
+        from PyObjCTools import AppHelper
+        AppHelper.callAfter(lambda: self._window.native.performZoom_(None))
+
+
+def blend_title_bar(window):
+    """macOS: the page fills the whole window and the three buttons stand in its rail (runs on the main thread, before the
+    window shows). The system puts the buttons back at every resize, so they are moved again each time."""
+    import AppKit
+    import Foundation
+    from PyObjCTools import AppHelper
+    win = window.native
+    win.setStyleMask_(win.styleMask() | (1 << 15))                    # NSWindowStyleMaskFullSizeContentView
+    win.setTitlebarAppearsTransparent_(True)
+    win.setTitleVisibility_(1)                                        # NSWindowTitleHidden
+    win.contentView().superview().subviews().lastObject().setBackgroundColor_(AppKit.NSColor.clearColor())      # pywebview paints the bar
+    buttons = [win.standardWindowButton_(k) for k in (0, 1, 2)]       # close, minimise, zoom
+
+    def place(_=None):
+        if win.styleMask() & (1 << 14):                               # full screen: the system shows its own bar
+            return
+        bar = buttons[0].superview().superview()
+        size, step = buttons[0].frame().size, buttons[1].frame().origin.x - buttons[0].frame().origin.x
+        frame = bar.frame()
+        frame.size.height = size.height + 22
+        frame.origin.y = win.frame().size.height - frame.size.height
+        bar.setFrame_(frame)
+        for i, b in enumerate(buttons):
+            b.setFrameOrigin_(Foundation.NSMakePoint(11 + i * step, (frame.size.height - size.height) / 2 - 4))
+
+    def keep(_=None):
+        place()
+        AppHelper.callAfter(place)                                    # and once more after the system's own layout
+
+    keep()
+    AppHelper.callLater(.05, place)                                   # the first showing lays the bar out again
+    centre = Foundation.NSNotificationCenter.defaultCenter()
+    for name in ("NSWindowDidResizeNotification", "NSWindowDidExitFullScreenNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification"):
+        centre.addObserverForName_object_queue_usingBlock_(name, win, None, keep)
+
+
 def main():
     port = free_port()
     server = trainer.serve(port, os.path.join(trainer.APPDIR, "data"))
@@ -67,7 +141,13 @@ def main():
     url = f"http://127.0.0.1:{port}/"
     try:
         import webview
-        webview.create_window("Multichess", url, width=1360, height=880, min_size=(960, 640))
+        mac, page = sys.platform == "darwin", Page()
+        window = webview.create_window("MultiP-awn", url + ("?win=mac" if mac else ""), width=1360, height=880, min_size=(960, 640),
+                                       background_color="#0c0c0d", js_api=page if mac else None)
+        if mac:
+            page._window = window
+            page._watch()
+            window.events.before_show += lambda: blend_title_bar(window)
         webview.start(private_mode=False, storage_path=os.path.join(trainer.APPDIR, "webview"))      # keep the page's settings between runs
     except Exception as e:                       # no web view runtime on this machine: use the browser
         print("Native window unavailable (%s); opening the browser instead." % e, file=sys.stderr)

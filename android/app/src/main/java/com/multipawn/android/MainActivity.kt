@@ -1,16 +1,20 @@
-package app.multichess.android
+package com.multipawn.android
 
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.webkit.WebViewCompat
@@ -21,9 +25,14 @@ import java.io.File
 // the APK's assets through a fake https address, so the page behaves like a normal website (storage, fetch, CORS) without a
 // server. Stockfish and the data files are reached through two small bridges (EngineBridge, StoreBridge).
 class MainActivity : Activity() {
-    companion object { const val MIN_WEBVIEW = 90 }
+    companion object {
+        const val MIN_WEBVIEW = 90
+        const val DARK = 0xFF151517.toInt()            // the page's surface in its dark and light themes (ui/styles.css --panel)
+        const val LIGHT = 0xFFFAFAFA.toInt()
+    }
 
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private lateinit var engine: EngineBridge
 
     override fun onCreate(state: Bundle?) {
@@ -31,8 +40,15 @@ class MainActivity : Activity() {
         if (webViewMajor() in 1 until MIN_WEBVIEW) { showUpdateWebView(); return }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
-        web.setBackgroundColor(0xFF1C1B19.toInt())
-        setContentView(web)
+        root = FrameLayout(this).apply { addView(web) }
+        setContentView(root)
+        setLook((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+        // From Android 15 the window always reaches under the phone's bars (and the keyboard): keep the page between them.
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener { v, all ->
+            val i = all.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            v.setPadding(i.left, i.top, i.right, i.bottom)
+            WindowInsets.CONSUMED
+        }
 
         val dataDir = File(filesDir, "data").apply { mkdirs() }
         val assets = LocalAssets(this, dataDir)
@@ -71,13 +87,13 @@ class MainActivity : Activity() {
     private fun showUpdateWebView() {
         val lang = Locale.getDefault().language
         val (text, button) = when (lang) {
-            "uz" -> "Multichess ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
-            "ru" -> "Для работы Multichess нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
-            else -> "Multichess needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
+            "uz" -> "MultiP-awn ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
+            "ru" -> "Для работы MultiP-awn нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
+            else -> "MultiP-awn needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
         }
         val pad = (24 * resources.displayMetrics.density).toInt()
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad); setBackgroundColor(0xFF312E2B.toInt())
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(pad, pad, pad, pad); setBackgroundColor(DARK)
         }
         box.addView(TextView(this).apply { this.text = text; textSize = 18f; setTextColor(0xFFFFFFFF.toInt()); gravity = Gravity.CENTER })
         box.addView(Button(this).apply {
@@ -88,6 +104,15 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         setContentView(box)
+    }
+
+    @Suppress("DEPRECATION")
+    fun setLook(dark: Boolean) {
+        val c = if (dark) DARK else LIGHT
+        root.setBackgroundColor(c); web.setBackgroundColor(c)
+        window.statusBarColor = c; window.navigationBarColor = c
+        val icons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR        // dark icons on a light bar
+        window.decorView.run { systemUiVisibility = if (dark) systemUiVisibility and icons.inv() else systemUiVisibility or icons }
     }
 
     fun setTextZoom(pct: Int) { if (::web.isInitialized) web.settings.textZoom = pct }

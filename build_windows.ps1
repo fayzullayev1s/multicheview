@@ -1,13 +1,13 @@
 # Build the Windows installer on a Windows machine (run in PowerShell).
-#   1. put the source zip (git archive) in your user profile as multichess-src.zip
+#   1. put the source zip (git archive) in your user profile as multip-awn-src.zip
 #   2. powershell -ExecutionPolicy Bypass -File build_windows.ps1
 # Needs: Python 3.9+, internet. Inno Setup is installed with winget when it is missing.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
-$root = "C:\multichess-build"
+$root = "C:\multip-awn-build"
 if (Test-Path $root) { Remove-Item $root -Recurse -Force }
 New-Item -ItemType Directory $root | Out-Null
-Expand-Archive "$env:USERPROFILE\multichess-src.zip" $root -Force
+Expand-Archive "$env:USERPROFILE\multip-awn-src.zip" $root -Force
 Set-Location $root
 
 Write-Host "== python env"
@@ -32,7 +32,7 @@ Write-Host ("engine: " + $exe.FullName + " " + [math]::Round($exe.Length / 1MB, 
 
 Write-Host "== app"
 & .\venv\Scripts\python build_app.py --engine $exe.FullName --icon assets\icon.ico
-if (-not (Test-Path "$root\dist\Multichess\Multichess.exe")) { throw "build failed: Multichess.exe missing" }
+if (-not (Test-Path "$root\dist\MultiP-awn\MultiP-awn.exe")) { throw "build failed: MultiP-awn.exe missing" }
 
 Write-Host "== installer"
 $candidates = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")
@@ -45,4 +45,4 @@ if (-not $iscc) { throw "Inno Setup not found" }
 $ver = (& .\venv\Scripts\python -c "from version import __version__ as v; print(v)").Trim()
 Write-Host "version $ver"
 & $iscc "/DAppVersion=$ver" installer.iss
-Get-ChildItem "$root\dist" -Filter "Multichess-Setup-*.exe" | ForEach-Object { Write-Host ("built " + $_.FullName + " " + [math]::Round($_.Length / 1MB, 1) + " MB") }
+Get-ChildItem "$root\dist" -Filter "MultiP-awn-Setup-*.exe" | ForEach-Object { Write-Host ("built " + $_.FullName + " " + [math]::Round($_.Length / 1MB, 1) + " MB") }

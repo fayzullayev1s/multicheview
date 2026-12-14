@@ -12,7 +12,7 @@ function sbClean(x) {                                      // tolerate old or ha
 let sbDraft = null;                                        // the layout being edited in Settings (saved with Save)
 const sbLabel = (id) => t("nav." + id);
 function sbIcon(id) {                                      // the item's own icon, taken from the sidebar markup
-  const n = document.querySelector(`#side .navi[data-route="${id}"]:not(.navi-pin) svg, #side .pz-flyout-item[data-route="${id}"] svg`);
+  const n = document.querySelector(`#side .navi[data-route="${id}"]:not(.navi-pin) svg, #puzzlesFlyout .pz-flyout-item[data-route="${id}"] svg`);
   return n ? n.outerHTML : "";
 }
 
@@ -21,41 +21,41 @@ let sbIcons = null;
 function applySidebar() {
   const side = $("side"); if (!side) return;
   if (!sbIcons) { sbIcons = {}; [...SB_MAIN, ...SB_PINS].forEach((id) => { sbIcons[id] = sbIcon(id); }); }
-  const L = sbClean(Settings.sidebar), anchor = side.querySelector(".grow1"), fly = $("puzzlesFlyout");
-  side.querySelectorAll(".navi-pin, #navMore, #moreFlyout").forEach((n) => n.remove());
+  const L = sbClean(Settings.sidebar), anchor = side.querySelector(".grow1");
+  document.querySelectorAll("#side .navi-pin, #navMore, #moreFlyout").forEach((n) => n.remove());
   L.order.forEach((id) => {
     const b = side.querySelector(`.navi[data-route="${id}"]`); if (!b) return;
     b.hidden = false; side.insertBefore(b, anchor);
-    if (id === "puzzles" && fly) side.insertBefore(fly, anchor);
   });
   L.pins.forEach((id) => {
     const b = document.createElement("button");
     b.className = "navi navi-pin"; b.dataset.route = id;
-    b.innerHTML = (sbIcons[id] || "").replace('class="pz-flyout-ic"', "") + `<span class="lbl">${esc(sbLabel(id))}</span>`;
+    b.innerHTML = (sbIcons[id] || "") + `<span class="lbl">${esc(sbLabel(id))}</span>`;
     side.insertBefore(b, anchor);
   });
   L.more.forEach((id) => { const b = side.querySelector(`.navi[data-route="${id}"]`); if (b) b.hidden = true; });
   if (L.more.length) {
     const m = document.createElement("button");
     m.className = "navi"; m.id = "navMore"; m.setAttribute("aria-haspopup", "true");
-    m.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span class="lbl">${t("sb.more")}</span>`;
+    m.innerHTML = `${li("more")}<span class="lbl">${t("sb.more")}</span>`;
     side.insertBefore(m, anchor);
     const f = document.createElement("div");
-    f.id = "moreFlyout"; f.className = "pz-flyout"; f.hidden = true;
-    f.innerHTML = L.more.map((id) => `<button class="pz-flyout-item" data-route="${id}">${(sbIcons[id] || "").replace(/<svg /, '<svg class="pz-flyout-ic" ')}<span class="pz-flyout-lbl">${esc(sbLabel(id))}</span></button>`).join("");
-    side.insertBefore(f, anchor);
+    f.id = "moreFlyout"; f.className = "menu"; f.hidden = true;
+    f.innerHTML = L.more.map((id) => `<button class="mitem" data-route="${id}">${sbIcons[id] || ""}<span class="nm">${esc(sbLabel(id))}</span></button>`).join("");
+    document.body.appendChild(f);
+    f.addEventListener("click", (e) => { const b = e.target.closest("[data-route]"); if (b) { go(b.dataset.route); route(); } });
   }
   if (typeof markNav === "function" && App.route) markNav(App.route);
 }
 function toggleMore(open) {
   const f = $("moreFlyout"), b = $("navMore"); if (!f || !b) return;
-  const show = open ?? f.hidden;
+  const show = open ?? !f.classList.contains("open");
   if (show) {
     const r = b.getBoundingClientRect();
     f.hidden = false; f.style.left = (window.innerWidth <= 760 ? Math.max(8, r.left) : r.right + 8) + "px";
     f.style.top = Math.max(8, Math.min(window.innerHeight - 220, r.top - 4)) + "px";
-    requestAnimationFrame(() => f.classList.add("open"));
-  } else { f.classList.remove("open"); f.hidden = true; }
+    f.style.transformOrigin = "left top"; requestAnimationFrame(() => f.classList.add("open"));
+  } else { f.classList.remove("open"); setTimeout(() => { if (!f.classList.contains("open")) f.hidden = true; }, 200); }
 }
 document.addEventListener("click", (e) => {
   if (e.target.closest("#navMore")) { e.stopPropagation(); toggleMore(); return; }
@@ -67,9 +67,9 @@ document.addEventListener("click", (e) => {
 function sidebarSectionHTML() {
   if (!sbDraft) sbDraft = sbClean(Settings.sidebar);
   const row = (id) => `<div class="sb-row" draggable="true" data-sb-id="${id}"><span class="sb-grip">${gripIcon()}</span><span class="sb-ic">${sbIcons ? sbIcons[id] : sbIcon(id)}</span><span class="sb-name">${esc(sbLabel(id))}</span></div>`;
-  const pin = (id) => `<label class="sb-pin"><input type="checkbox" data-sb-pin="${id}"${sbDraft.pins.includes(id) ? " checked" : ""}><span class="sb-ic">${(sbIcons ? sbIcons[id] : sbIcon(id)).replace('class="pz-flyout-ic"', "")}</span><span>${esc(sbLabel(id))}</span></label>`;
+  const pin = (id) => `<label class="sb-pin"><input type="checkbox" data-sb-pin="${id}"${sbDraft.pins.includes(id) ? " checked" : ""}><span class="sb-ic">${(sbIcons ? sbIcons[id] : sbIcon(id))}</span><span>${esc(sbLabel(id))}</span></label>`;
   const dirty = JSON.stringify(sbDraft) !== JSON.stringify(sbClean(Settings.sidebar));
-  return `<div class="set-group"><div class="set-subheading">${t("sb.title")}</div><div class="set-row-d" style="margin-bottom:14px">${t("sb.desc")}</div>
+  return `<div class="set-group"><div class="set-subheading">${t("sb.title")}</div><div class="set-row-d">${t("sb.desc")}</div>
     <div class="sb-wrap">
       <div class="sb-col">
         <div class="sb-list" data-sb-zone="order">${sbDraft.order.map(row).join("")}</div>
@@ -78,7 +78,7 @@ function sidebarSectionHTML() {
       </div>
       <div class="sb-pins"><div class="sb-pins-h">${t("sb.pin_h")}</div>${SB_PINS.map(pin).join("")}</div>
     </div>
-    <div class="sb-btns"><button class="btn" data-sb-reset="1">↺ ${t("sb.reset")}</button><button class="btn" data-sb-cancel="1"${dirty ? "" : " disabled"}>${t("cancel")}</button><button class="btn green" data-sb-save="1"${dirty ? "" : " disabled"}>${t("ap.save")}</button></div>
+    <div class="sb-btns"><button class="btn" data-sb-reset="1">${li("undo")}${t("sb.reset")}</button><button class="btn" data-sb-cancel="1"${dirty ? "" : " disabled"}>${t("cancel")}</button><button class="btn green" data-sb-save="1"${dirty ? "" : " disabled"}>${t("ap.save")}</button></div>
   </div>`;
 }
 const gripIcon = () => `<svg viewBox="0 0 12 20" width="10" height="18" fill="currentColor"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg>`;

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Multichess"
+rootProject.name = "MultiP-awn"
 include(":app")

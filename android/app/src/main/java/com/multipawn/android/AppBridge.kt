@@ -1,4 +1,4 @@
-package app.multichess.android
+package com.multipawn.android
 
 import android.app.ActivityManager
 import android.content.Context
@@ -36,6 +36,10 @@ class AppBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun night(): String =
         if ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) "1" else "0"
+
+    // The page's theme, so the phone's own bars above and below it have the same colour and readable icons.
+    @JavascriptInterface
+    fun look(dark: Boolean) { activity.runOnUiThread { activity.setLook(dark) } }
 
     // The screen stays on while a game is played or a review runs (the "Keep the screen on" setting).
     @JavascriptInterface

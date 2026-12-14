@@ -1,8 +1,47 @@
 // ================================================================== routing: #/history, #/game/<id>, #/play, #/practice, #/insights, #/settings, #/welcome
 function go(path, replace) { const h = "#/" + path; if (location.hash !== h) { replace ? history.replaceState(null, "", h) : history.pushState(null, "", h); } }
-function showView(id) { ["vWelcome", "vPage", "vBoard"].forEach((v) => $(v).classList.toggle("on", v === id)); }
+const isPhone = () => document.documentElement.classList.contains("mobile");
+// Where each page stands: rail order is up/down, the puzzle sections go left/right, a game opens out of the history.
+const PLACE = { history: [0, 0], game: [0, 0, 1], play: [0, 1], puzzles: [0, 2], practice: [0, 2], daily: [1, 2], rush: [2, 2], battle: [3, 2], custom: [4, 2], insights: [0, 3] };
+let shownRoute = null, arriving = null;
+function showView(id) {
+  const key = id === "vWelcome" ? "welcome" : App.route, was = shownRoute;
+  if (key !== was && key !== "settings") {
+    const a = PLACE[was], b = PLACE[key]; shownRoute = key;
+    let dx = 0, dy = 0, grow = 0;
+    if (a && b) { if (a[1] !== b[1]) dy = Math.sign(b[1] - a[1]); else if (a[0] !== b[0]) dx = Math.sign(b[0] - a[0]); else grow = b[2] ? 1 : a[2] ? -1 : 0; }
+    if (was && !isPhone()) leave(document.querySelector(".view.on"), dx, dy);
+    arriving = { dx, dy, grow };
+    setTimeout(() => { if (id === "vBoard" && arriving) arrive(); });
+  }
+  ["vWelcome", "vPage", "vBoard"].forEach((v) => $(v).classList.toggle("on", v === id));
+  document.body.classList.toggle("welcome-on", id === "vWelcome");
+  const bar = isPhone() || id === "vWelcome" ? "" : ["history", "insights"].includes(key) ? key : a_puzzle(key) ? "puzzles" : "";
+  if (bar) document.body.dataset.bar = bar; else delete document.body.dataset.bar;
+  document.body.dataset.route = key; drawPlayIcon();
+  if (bar === "puzzles") setBar(t("nav.puzzles"));
+}
+const a_puzzle = (r) => ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(r);
+// The page is drawn: let it come in from where it stands. A redraw of the page already on screen stays perfectly still.
+function arrive() {
+  const d = arriving; if (!d) return; arriving = null;
+  const { dx, dy, grow } = d;
+  if ($("vBoard").classList.contains("on")) {
+    const from = grow ? "scale(.965)" : `translate(${dx * 26}px,${dy * 22}px)`;
+    [document.querySelector("#vBoard .stage"), $("panel")].forEach((el, i) => move(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], 320, { delay: i * 40, fill: "backwards" }));
+  } else if ($("vWelcome").classList.contains("on")) move(document.querySelector(".wbox"), [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], 420);
+  else enter($("page"), dx, dx ? 0 : dy ? dy * 18 : 8);
+}
+// The top bar: the page's name, its search or sections in the true middle, its actions on the right.
+function setBar(title, mid = "", right = "") {
+  const h = $("barTitle"); if (h.textContent !== title) { h.textContent = title; move(h, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 240); }
+  morph($("barMid"), mid); morph($("barRight"), right);
+}
+const findBox = (attrs, ph, value, key) => `<label class="find">${li("search")}<input type="text" ${attrs} placeholder="${esc(ph)}" value="${esc(value)}" autocomplete="off" spellcheck="false">${key ? `<kbd>${key}</kbd>` : ""}</label>`;
+const MOD = /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl ";
 function markNav(route) {
   const isPz = ["practice", "puzzles", "daily", "rush", "battle", "custom"].includes(route) && !document.querySelector(`#side .navi-pin[data-route="${route}"]`);   // a pinned mode lights up on its own
+  document.querySelectorAll("#puzzlesFlyout .chip").forEach((b) => b.classList.toggle("on", b.dataset.route === route || (route === "practice" && b.dataset.route === "puzzles")));
   document.querySelectorAll(".navi").forEach((b) => b.classList.toggle("on", (isPz && (b.dataset.route === "puzzles" || b.dataset.route === "practice")) || b.dataset.route === route || (route === "game" && b.dataset.route === "history")));
 }
 // ---- a small question box: askModal({ title, text, input, buttons: [{ label, value, green }] }) -> the chosen value (or { value, text })
@@ -39,13 +78,14 @@ async function route() {
   const h = (location.hash || "").replace(/^#\/?/, ""), [name, ...rest] = h.split("/");
   if (R.job && R.g && !(name === "game" && rest.join("/") === R.g.id)) return askLeaveReview(h || "history");
   hideToastIfStale();
-  if (typeof closePuzzlesFlyout === "function") closePuzzlesFlyout(true);
   if (typeof closeAccountPopup === "function") closeAccountPopup();
   if (typeof updateSrsBadges === "function") updateSrsBadges();
   if (!API.on) return renderWelcome("noapp");
   const cfg = LIB.config || (LIB.config = await api("/api/config").catch(() => ({})));
   if (typeof updateUserChip === "function") updateUserChip();
   if (!cfg.username && name !== "settings") return renderWelcome();
+  if (name === "settings" && !isPhone()) return openSettings();
+  if (setOpen && closeSettings(true, name || "history")) return;
   App.route = name || "history"; markNav(App.route);
   if (App.route !== "play") stopClock();
   if (App.route === "history" || !name) return renderHistory();
@@ -56,10 +96,35 @@ async function route() {
   if (App.route === "rush") return routeRush();
   if (App.route === "battle") return routeBattle();
   if (App.route === "custom") return routeCustom();
-  if (App.route === "insights") { showView("vPage"); $("page").innerHTML = `<div class="empty"><span class="spinner"></span></div>`; await loadAllReviews().catch(() => {}); return renderInsights(); }
+  if (App.route === "insights") { showView("vPage"); setBar(t("nav.insights")); $("page").innerHTML = `<div class="empty"><span class="spinner"></span></div>`; await loadAllReviews().catch(() => {}); return renderInsights(); }
   if (App.route === "settings") { showView("vPage"); return renderSettings(); }
-  go("history", true); renderHistory();
+  App.route = "history"; go("history", true); renderHistory();
 }
+// ---- Settings is the one thing that opens over the app; the page under it stays where it was
+let setOpen = false, setUnder = null, setWas = "";
+const setSig = () => JSON.stringify([Settings.lang, LIB.config && LIB.config.username]);
+async function openSettings() {
+  if (setOpen) { renderSettings(); return; }
+  if (!shownRoute || shownRoute === "welcome") { App.route = "history"; if (LIB.config && LIB.config.username) await renderHistory(); }
+  setOpen = true; setUnder = { route: App.route, hash: App.route === "game" && R.g ? "game/" + R.g.id : App.route }; setWas = setSig();
+  App.route = "settings"; if (setUnder.route !== "play") stopAuto();
+  renderSettings();
+  $("setOverlay").inert = false; $("setOverlay").classList.add("open"); document.querySelector('.navi[data-route="settings"]').classList.add("held");
+}
+// Closes the box. Returns true when the page under it is the one to show and only needs a refresh in place.
+function closeSettings(quiet, to) {
+  if (!setOpen) return false;
+  setOpen = false; $("setOverlay").classList.remove("open"); $("setOverlay").inert = true; closePick();
+  document.querySelector('.navi[data-route="settings"]').classList.remove("held");
+  const u = setUnder; App.route = u.route; setQ = "";
+  if (!quiet) go(u.hash);
+  if (quiet && to !== u.route) return false;
+  if (setSig() !== setWas) { LIB.config && LIB.config.username ? (shownRoute = null, quiet || route()) : renderWelcome(); return !quiet; }
+  if ($("vBoard").classList.contains("on")) { Board.refresh(); rerender(); } else if (u.route === "history") renderHistory();
+  markNav(u.route);
+  return true;
+}
+$("setOverlay").addEventListener("mousedown", (e) => { if (e.target === $("setOverlay")) closeSettings(); });
 let lastToastRoute = null;
 function hideToastIfStale() { /* toasts survive navigation on purpose (review ready, etc.) */ }
 
@@ -67,17 +132,18 @@ function hideToastIfStale() { /* toasts survive navigation on purpose (review re
 function renderWelcome(mode) {
   showView("vWelcome"); markNav(null);
   HV.exhausted = false;
-  const langs = Object.keys(I18N).map((l) => `<button data-lang="${l}" class="${Settings.lang === l ? "on" : ""}">${I18N[l]["lang.name"] || l}</button>`).join("");
+  const langs = Object.keys(I18N).map((l) => `<button data-lang="${l}" class="btn${Settings.lang === l ? " on" : ""}">${I18N[l]["lang.name"] || l}</button>`).join("");
   $("vWelcome").innerHTML = `<div class="welcome"><div class="wbox">
-    <div class="hero" style="background-image:url(${PIECES.N})"></div>
+    <div class="hero" style="background-image:url(${$("logoMark").src})"></div>
     <h2>${t("welcome.title")}</h2><p>${mode === "noapp" ? t("welcome.noapp") : t("welcome.sub")}</p>
     ${mode === "noapp" ? "" : `<form id="wForm"><div class="field"><span class="pre">chess.com/</span><input id="wUser" autocomplete="off" spellcheck="false" placeholder="${t("welcome.ph")}" value="${esc(store.get("username", ""))}"></div>
     <div class="werr" id="wErr"></div>
     <button class="btn green wide" id="wGo" type="submit">${t("welcome.go")}</button></form>
     <p class="small muted" style="margin:14px 0 0">${t("welcome.first30")}</p>
     <p class="small muted" style="margin:8px 0 0">${t("welcome.privacy")}</p>`}
-    <div class="langs">${langs}</div></div></div>`;
+    <div class="langs seg">${langs}</div></div></div>`;
   $("vWelcome").querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => { Settings.lang = b.dataset.lang; applySettings(); applyI18n(); renderWelcome(mode); });
+  arrive();
   const f = $("wForm"); if (!f) return;
   $("wUser").focus();
   f.onsubmit = async (e) => {
@@ -161,7 +227,7 @@ function histCount(list) {
 async function histGoPage(p) {
   if (HV.pulling) return;
   const { pages } = histCount(filteredGames());
-  HV.page = Math.max(1, Math.min(pages, Math.round(+p) || 1)); HV.animated = false;
+  const was = HV.page; HV.page = Math.max(1, Math.min(pages, Math.round(+p) || 1)); histSlide(Math.sign(HV.page - was)); 
   if (filteredGames().length < HV.page * PAGE && histCanPull() && !HV.exhausted) {
     HV.pulling = true; renderHistory(true);
     try {
@@ -182,17 +248,10 @@ function pagerHTML(p, n) {
   let h = "", prev = 0;
   const dis = HV.pulling ? " disabled" : "";                // while a far page's games are being fetched, the buttons wait
   for (const x of nums) { if (x - prev > 1) h += `<span class="hp-gap">…</span>`; h += `<button class="hp-n${x === p ? " on" : ""}" data-hpage="${x}"${dis}>${x}</button>`; prev = x; }
-  return `<div class="hpager"><button class="hp-n hp-arr" data-hpage="${p - 1}"${p <= 1 || HV.pulling ? " disabled" : ""} aria-label="‹">‹</button>${h}` +
-    `<button class="hp-n hp-arr" data-hpage="${p + 1}"${p >= n || HV.pulling ? " disabled" : ""} aria-label="›">›</button>` +
+  return `<div class="hpager"><button class="hp-n hp-arr" data-hpage="${p - 1}"${p <= 1 || HV.pulling ? " disabled" : ""} aria-label="‹">${li("prev")}</button>${h}` +
+    `<button class="hp-n hp-arr" data-hpage="${p + 1}"${p >= n || HV.pulling ? " disabled" : ""} aria-label="›">${li("next")}</button>` +
     `<label class="hp-go">${t("hist.page")}<input type="number" min="1" max="${n}" value="${p}" data-hpage-in="1"${dis}><span>/ ${n}</span></label></div>`;
 }
-// the list scrolls inside its own box (the page itself has no visible scrollbar), sized to end above the page buttons
-function fitHistList() {
-  const el = document.querySelector("#page .hlist.hscroll"); if (!el || document.documentElement.classList.contains("mobile")) return;
-  const pager = document.querySelector("#page .hpager"), below = pager ? pager.offsetHeight + 14 : 0;
-  el.style.maxHeight = Math.max(260, window.innerHeight - el.getBoundingClientRect().top - below - 24) + "px";
-}
-window.addEventListener("resize", () => { if (App.route === "history") fitHistList(); });
 async function loadHistory(refresh) {
   LIB.history = await api("/api/history" + (refresh ? "?refresh=1" : ""));
   LIB.history.stale = false; return LIB.history;
@@ -207,20 +266,14 @@ function thumbSVG(fen, flip) {
   }
   return `<svg class="thumb" viewBox="0 0 8 8" shape-rendering="crispEdges">${s}</svg>`;
 }
-const TC_ICON = {
-  bullet: '<svg viewBox="0 0 24 24" fill="#eba43a"><g transform="rotate(32 12 12)"><path d="M12 1.2c-2.5 2.3-4.2 5.3-4.2 8.8v7.2h8.4V10c0-3.5-1.7-6.5-4.2-8.8z"/><path d="M7 18.4h10a1 1 0 0 1 1 1V21a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1z"/></g></svg>',
-  blitz: '<svg viewBox="0 0 24 24" fill="#f5c443"><path d="M13 2 4 14h6l-2 8 9-12h-6z"/></svg>',
-  rapid: '<svg viewBox="0 0 24 24" fill="#81b64c"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.4 3.5 2-1 1.7L11 13.4V7h2z"/></svg>',
-  daily: '<svg viewBox="0 0 24 24" fill="#f0a243"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>',
-  bot: '<svg viewBox="0 0 24 24" fill="#9ab3d6"><path d="M11 2h2v3h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM9 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM1 10h2v5H1zm20 0h2v5h-2z"/></svg>',
-};
+const TC_ICON = { bullet: li("bullet"), blitz: li("blitz"), rapid: li("rapid"), daily: li("sun"), bot: li("engine") };
 function tcLabel(g) {
   const s = g.timeControl || ""; if (g.timeClass === "bot") return s && s !== "-" ? fmtTc(s) : t("hist.bot");
   if (s.includes("/")) return tn("days_n", Math.round(+s.split("/")[1] / 86400));
   return fmtTc(s);
 }
 function fmtTc(s) { const [b, inc] = s.split("+").map(Number); if (!b) return "–"; return inc ? `${b >= 60 ? b / 60 : b + "s"} + ${inc}` : b >= 60 ? t("hist.min", { n: b / 60 }) : b + "s"; }
-function fmtDate(sec) { if (!sec) return ""; try { return new Intl.DateTimeFormat(Settings.lang === "uz" ? "uz-Latn" : Settings.lang, { month: "short", day: "numeric", year: "numeric" }).format(new Date(sec * 1000)); } catch (e) { return new Date(sec * 1000).toDateString(); } }
+const fmtDate = (sec) => (sec ? fmtDay(new Date(sec * 1000)) : "");
 function filteredGames() {
   const all = (LIB.history && LIB.history.games) || [], q = HV.q.toLowerCase();
   let list = all.filter((g) => (HV.tab === "all" || (HV.tab === "bot" ? g.source === "played" : HV.tab === "reviewed" ? g.reviewed : g.source === "chesscom")) &&
@@ -230,7 +283,7 @@ function filteredGames() {
 }
 function historyRow(g, i) {
   const me = g.myWhite ? g.white : g.black, them = g.myWhite ? g.black : g.white, res = g.result;
-  const p = (x, white) => `<div class="p"><span class="sq ${white ? "w" : "b"}"></span>${esc(x.name || "?")}${x.rating ? `<span class="rt">(${x.rating})</span>` : ""}</div>`;
+  const p = (x, white) => `<div class="p"><span class="sq ${white ? "w" : "b"}"></span>${esc(x.name || "?")}${x.rating ? `<span class="rt">${x.rating}</span>` : ""}</div>`;
   const score = (white) => (res === "D" ? "½" : (res === "W") === (white === g.myWhite) ? "1" : "0");
   let right;
   if (g.plies === 0) right = `<div class="acol revbtn"><span class="muted" style="font-size:12px;white-space:nowrap">${t("hist.no_moves")}</span></div>`;
@@ -238,13 +291,13 @@ function historyRow(g, i) {
   else if (g.reviewing) right = `<div class="acol revbtn"><button class="btn sm" disabled><span class="spinner" style="width:14px;height:14px;border-width:2px"></span></button></div>`;
   else right = `<div class="acol revbtn"><button class="btn sm" data-review="${esc(g.id)}">${t("hist.review")}</button></div>`;
   const favs = store.get("fav", {}), isFav = !!(g.id && favs[g.id]);
-  const favHeart = isFav ? ` <span title="${t("fav.remove")}"><svg viewBox="0 0 24 24" width="12" height="12" fill="#e5604f" style="vertical-align:-1px;margin-left:3px"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>` : "";
-  return `<div class="hrow" data-game="${esc(g.id)}" style="${HV.animated ? "animation:none" : "animation-delay:" + Math.min(i, 12) * 25 + "ms"}">
+  const favHeart = isFav ? ` <span class="bad-t favh" data-tip="${t("fav.remove")}">${li("heart")}</span>` : "";
+  return `<div class="hrow" data-game="${esc(g.id)}">
     ${thumbSVG(g.fen, !g.myWhite)}
     <div class="tc">${TC_ICON[g.timeClass] || TC_ICON.rapid}<span>${esc(tcLabel(g))}</span></div>
     <div class="pl">${p(g.white, true)}${p(g.black, false)}<div class="meta">${g.opening ? `<span>${esc(g.opening)}</span>` : ""}<span>${tn("moves_n", Math.ceil((g.plies || 0) / 2))}</span><span>${esc(howEnded(g.termination) || t("end." + (g.how || "")))}</span></div></div>
-    <div class="res2"><span>${score(true)}</span><span class="rb ${res}">${res === "W" ? "+" : res === "L" ? "−" : "="}</span><span>${score(false)}</span></div>
-    ${right}<div class="hdate">${fmtDate(g.end)}${favHeart}</div></div>`;
+    <div class="res2"><span>${score(true)}</span><span class="rb ${res}">${li(res === "W" ? "plus" : res === "L" ? "minus" : "equal")}</span><span>${score(false)}</span></div>
+    ${right}<div class="hdate">${favHeart}${fmtDate(g.end)}</div></div>`;
 }
 // Opening the history picks up whatever was played since the last visit (once per page load and account).
 async function syncNewGames() {
@@ -290,35 +343,24 @@ async function renderHistory(toTop) {
   }
   const H = LIB.history, prof = H.profile || {}, all = H.games || [], list = filteredGames();
   const cnt = { all: all.length, chesscom: all.filter((g) => g.source === "chesscom").length, bot: all.filter((g) => g.source === "played").length, reviewed: all.filter((g) => g.reviewed).length };
-  const av = prof.avatar ? `<span class="avatar" style="background-image:url(${esc(prof.avatar)})"></span>` : `<span class="avatar">${esc((H.user || "?")[0].toUpperCase())}</span>`;
-  const stWin = window.scrollY || document.documentElement.scrollTop || 0;
-  const stPg = pg ? pg.scrollTop : 0, oldBox = pg.querySelector(".hlist.hscroll"), stList = oldBox ? oldBox.scrollTop : 0;
+  const oldBox = pg.querySelector(".hlist.hscroll"), stList = oldBox ? oldBox.scrollTop : 0;
   const cnt2 = histCount(list);
   if (!HV.pulling) HV.page = Math.max(1, Math.min(HV.page, cnt2.pages));
   const from = (HV.page - 1) * PAGE;
-  pg.innerHTML = `<div class="hhead"><h1>${av}${t("hist.title", { user: esc(H.user) })}</h1>
-      <div style="display:flex;gap:8px;align-items:center">${H.offline ? `<span class="offl">${t("hist.offline")}</span>` : ""}</div></div>
-    <div class="htabs">${["all", "chesscom", "bot", "reviewed"].map((k) => `<button class="htab${HV.tab === k ? " on" : ""}" data-htab="${k}">${t("hist.tab." + k)} <span class="muted">${cnt[k]}</span></button>`).join("")}
-      <span class="small muted" style="margin-left:auto;align-self:center;padding:0 8px;white-space:nowrap">${list.length ? t("hist.showing", { a: `${from + 1}–${Math.min(from + PAGE, list.length)}`, b: cnt2.total }) : ""}</span></div>
-    <div class="htools">
+  setBar(t("nav.history"), findBox('data-hv="q"', t("hist.search"), HV.q, MOD + "K"),
+    `${H.offline ? `<span class="offl" title="${esc(t("hist.offline"))}">${li("alert")}${t("hist.offline")}</span>` : ""}<button class="iconbtn" data-act="hist-refresh" title="${esc(t("hist.refresh"))}">${li("refresh")}</button>`);
+  pg.innerHTML = `<div class="hwrap"><div class="htools"><div class="chips">${["all", "chesscom", "bot", "reviewed"].map((k) => `<button class="chip${HV.tab === k ? " on" : ""}" data-htab="${k}">${t("hist.tab." + k)} <i>${cnt[k]}</i></button>`).join("")}</div>
       <select data-hv="tc">${["all", "bullet", "blitz", "rapid", "daily", "bot"].map((k) => `<option value="${k}"${HV.tc === k ? " selected" : ""}>${t("hist.tc." + k)}</option>`).join("")}</select>
-      <select data-hv="sort"><option value="new"${HV.sort === "new" ? " selected" : ""}>${t("hist.sort.new")}</option><option value="old"${HV.sort === "old" ? " selected" : ""}>${t("hist.sort.old")}</option></select>
-      <label class="search"><svg viewBox="0 0 24 24" width="16" height="16" fill="#888"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><input data-hv="q" value="${esc(HV.q)}" placeholder="${t("hist.search")}"></label>
-    </div>
+      <select data-hv="sort"><option value="new"${HV.sort === "new" ? " selected" : ""}>${t("hist.sort.new")}</option><option value="old"${HV.sort === "old" ? " selected" : ""}>${t("hist.sort.old")}</option></select></div>
     <div class="hlist hscroll">${HV.pulling && from >= list.length ? `<div class="empty"><span class="spinner"></span><p>${t("hist.loading_more")}</p></div>`
-      : list.length ? list.slice(from, from + PAGE).map(historyRow).join("") : `<div class="empty">${t("hist.empty")}</div>`}</div>
-    ${pagerHTML(HV.page, cnt2.pages)}`;
+      : list.length ? list.slice(from, from + PAGE).map(historyRow).join("") : `<div class="empty">${li("history")}${t("hist.empty")}</div>`}</div>
+    ${pagerHTML(HV.page, cnt2.pages)}</div>`;
   const box = pg.querySelector(".hlist.hscroll");
-  fitHistList();
   if (box && !toTop) box.scrollTop = stList;
-  window.scrollTo(0, stWin);
-  if (pg) pg.scrollTop = stPg;
-  HV.animated = true;                               // the rows slide in once; later refreshes of the list stay perfectly still
-  requestAnimationFrame(() => {
-    window.scrollTo(0, stWin);
-    if (pg) pg.scrollTop = stPg;
-  });
+  if (arriving) arrive(); else if (HV.from) { enter(pg, HV.from, 0); HV.from = 0; }
 }
+// a filter or page button: the old rows slide off the way you went, the new ones follow
+function histSlide(dx) { const l = document.querySelector("#page .hlist"); if (l && dx) { leave(l, dx); HV.from = dx; } }
 
 // ================================================================== insights
 // ---- opening report: score, accuracy and book depth per opening family (chess.com names are very specific, so group them)
@@ -331,7 +373,7 @@ const openingFamily = (n) => {
 function openingsCard(gs) {
   const by = {};
   gs.forEach((g) => {
-    const f = openingFamily(g.meta && g.meta.opening); if (!f) return;
+    const f = openingFamily(g.meta && g.meta.opening); if (!f || f === "Undefined") return;
     const o = by[f] || (by[f] = { n: 0, W: 0, D: 0, L: 0, acc: [], book: [] }), r = resultFor(g);
     o.n++; o[r]++; if (g.myAcc != null) o.acc.push(g.myAcc);
     o.book.push(Math.ceil(((g.meta && g.meta.bookPlies) || 0) / 2));
@@ -339,7 +381,7 @@ function openingsCard(gs) {
   const rows = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
   if (!rows.length) return "";
   const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-  return `<div class="card2 opn"><h3>${t("ins.openings")}</h3>
+  return `<div class="card2 opn wide"><h3>${t("ins.openings")}</h3>
     <div class="opr head"><span></span><span>${t("ins.op_games")}</span><span>${t("ins.op_score")}</span><span>${t("ins.op_acc")}</span><span>${t("ins.op_book")}</span></div>` +
     rows.map(([name, o]) => { const acc = mean(o.acc), bk = mean(o.book);
       return `<div class="opr"><b title="${esc(name)}">${esc(name)}</b><span>${o.n}</span>
@@ -350,7 +392,7 @@ function openingsCard(gs) {
 function renderInsights() {
   const gs = Object.values(LIB.reviews), n = puzzles.length || 1, th = {}; puzzles.forEach((z) => { th[z.pz.theme] = (th[z.pz.theme] || 0) + 1; });
   const tt = (k) => th[k] || 0;
-  if (!gs.length) { $("page").innerHTML = `<h1>${t("nav.insights")}</h1><div class="empty">${t("ins.empty")}</div>`; return; }
+  if (!gs.length) { $("page").innerHTML = `<div class="empty">${li("insights")}${t("ins.empty")}</div>`; arrive(); return; }
   const W = gs.filter((g) => resultFor(g) === "W").length, L = gs.filter((g) => resultFor(g) === "L").length, D = gs.length - W - L;
   const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
   const accAll = avg(gs.map((g) => g.myAcc).filter((x) => x != null)), accWh = avg(gs.filter((g) => g.myWhite).map((g) => g.myAcc).filter((x) => x != null)), accBl = avg(gs.filter((g) => !g.myWhite).map((g) => g.myAcc).filter((x) => x != null));
@@ -364,13 +406,16 @@ function renderInsights() {
   if (accWh != null && accBl != null && Math.abs(accWh - accBl) >= 5) L1.push(t("ins.color", { c: t(accWh < accBl ? "color.white" : "color.black"), a: Math.min(accWh, accBl).toFixed(1), b: Math.max(accWh, accBl).toFixed(1) }) + `<span class='habit'>${t("ins.color_habit")}</span>`);
   const ph = { open: 0, mid: 0, end: 0 }; puzzles.forEach((z) => ph[z.phase]++);
   const tmax = Math.max(1, ...Object.values(th)), pmax = Math.max(1, ...Object.values(ph));
-  $("page").innerHTML = `<h1>${t("nav.insights")}</h1><p class="muted">${t("ins.based", { g: gs.length, m: puzzles.length })}</p>
-    <div class="card2" style="padding:16px;margin:14px 0"><ol class="lessons">${L1.slice(0, 4).map((x) => "<li>" + x + "</li>").join("") || `<li>${t("ins.none")}</li>`}</ol></div>
-    <div class="cards" style="margin-bottom:16px">${[[W + "–" + L + (D ? "–" + D : ""), t("ins.record")], [accAll != null ? accAll.toFixed(1) + "%" : "–", t("ins.avg_acc")], [(accWh != null ? accWh.toFixed(0) : "–") + " / " + (accBl != null ? accBl.toFixed(0) : "–"), t("ins.wb")], [brill + " !!", clsLabel("brilliant")], [great + " !", clsLabel("great")]]
+  setBar(t("nav.insights"), "", `<span class="muted">${t("ins.based", { g: gs.length, m: puzzles.length })}</span>`);
+  const bars = (keys, n, max, act, label) => `<div class="bars">${keys.map((k) => `<button class="bar" data-act="${act}" data-${act}="${k}"><span>${esc(t(label + k))}</span><div class="tr"><div class="fi" style="width:${(100 * n[k]) / max}%"></div></div><b>${n[k]}</b></button>`).join("")}</div>`;
+  $("page").innerHTML = `<div class="col ins-grid">
+    <div class="wide cards ins-top">${[[W + "–" + L + (D ? "–" + D : ""), t("ins.record")], [accAll != null ? accAll.toFixed(1) + "%" : "–", t("ins.avg_acc")], [(accWh != null ? accWh.toFixed(0) : "–") + " / " + (accBl != null ? accBl.toFixed(0) : "–"), t("ins.wb")], [brill, clsLabel("brilliant")], [great, clsLabel("great")]]
       .map(([v, l]) => `<div class="card"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-    <div class="split"><div class="card2" style="padding:16px"><h3 style="margin-bottom:10px">${t("ins.types")}</h3><div class="bars">${Object.keys(THEMES).filter((k) => th[k]).sort((a, b) => th[b] - th[a])
-      .map((k) => `<button class="bar" data-act="theme" data-theme="${k}"><span>${esc(t("theme." + k))}</span><div class="tr"><div class="fi" style="width:${(100 * th[k]) / tmax}%;background:${THEMES[k].color}"></div></div><b>${th[k]}</b></button>`).join("")}</div></div>
-    <div class="card2" style="padding:16px"><h3 style="margin-bottom:10px">${t("ins.when")}</h3><div class="bars">${PHASES.map((k) => `<button class="bar" data-act="phase" data-phase="${k}"><span>${t("phase." + k)}</span><div class="tr"><div class="fi" style="width:${(100 * ph[k]) / pmax}%;background:#ec8c3a"></div></div><b>${ph[k]}</b></button>`).join("")}</div></div></div>${openingsCard(gs)}${insightsExtra(gs)}`;
+    <div class="card2 pcard2 wide"><ol class="lessons">${L1.slice(0, 4).map((x) => "<li>" + x + "</li>").join("") || `<li>${t("ins.none")}</li>`}</ol></div>
+    <div class="stack"><div class="card2 pcard2"><h3>${t("ins.types")}</h3>${bars(Object.keys(THEMES).filter((k) => th[k]).sort((a, b) => th[b] - th[a]), th, tmax, "theme", "theme.")}</div>${renderWeeklyPlanCard(gs)}</div>
+    <div class="stack"><div class="card2 pcard2"><h3>${t("ins.when")}</h3>${bars(PHASES, ph, pmax, "phase", "phase.")}</div>${renderTimeCard(gs)}</div>
+    <div class="wide">${renderTrendsCard(gs)}</div>${openingsCard(gs)}</div>`;
+  arrive();
 }
 
 // ================================================================== settings
@@ -388,17 +433,8 @@ function pieceSrcFor(setId, ch) {
   return pieceURL(setId, ch);
 }
 
-function catIcon(cat) {
-  if (cat === "board") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1" fill="currentColor"/><rect x="3" y="13" width="8" height="8" rx="1" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>`;
-  if (cat === "gameplay") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="3"/><path d="M7 21h10a2 2 0 0 0-2-4H9a2 2 0 0 0-2 4z"/><path d="M10 14h4"/></svg>`;
-  if (cat === "analysis") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 2 5-6"/></svg>`;
-  if (cat === "puzzles") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>`;
-  if (cat === "sound") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>`;
-  if (cat === "interface") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21"/></svg>`;
-  if (cat === "account") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
-  if (cat === "data") return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`;
-  return "";
-}
+const CAT_IC = { board: "board", gameplay: "play", analysis: "insights", puzzles: "puzzles", sound: "sound", interface: "screen", account: "user", data: "data" };
+const catIcon = (cat) => li(CAT_IC[cat] || "settings");
 
 function settingsPieceSetsHTML() {
   const sets = ["classic", "blindfold"].concat((cachedPieceSets || []).filter((s) => s !== "classic"));
@@ -407,13 +443,13 @@ function settingsPieceSetsHTML() {
     if (s === "blindfold") return `<div class="set-pc-wrap"><button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}" title="${esc(t("ap.blindfold_d"))}">
       <div class="set-pc-prev set-pc-blind">${eyeOffIcon()}</div><div class="set-pc-name">${esc(name)}</div></button></div>`;
     const wN = pieceSrcFor(s, "N"), bK = pieceSrcFor(s, "k");
-    const del = cachedCustom.includes(s) ? `<span class="set-pc-del" data-pieces-del="${esc(s)}" role="button" title="${esc(t("pc.delete"))}">✕</span>` : "";
+    const del = cachedCustom.includes(s) ? `<span class="set-pc-del" data-pieces-del="${esc(s)}" role="button" title="${esc(t("pc.delete"))}">${li("x")}</span>` : "";
     return `<div class="set-pc-wrap"><button class="set-pc-card${Settings.pieces === s ? " on" : ""}" data-set-pieces="${s}">
       <div class="set-pc-prev"><span class="set-pc-img" style="background-image:url(${wN})"></span><span class="set-pc-img" style="background-image:url(${bK})"></span></div>
       <div class="set-pc-name">${esc(name)}</div>
     </button>${del}</div>`;
   }).join("");
-  h += `<div class="set-pc-wrap"><button class="set-pc-card add" data-pieces-add="1"><div class="set-pc-prev"><span class="set-pc-plus">+</span></div><div class="set-pc-name">${t("pc.add")}</div></button></div>`;
+  h += `<div class="set-pc-wrap"><button class="set-pc-card add" data-pieces-add="1"><div class="set-pc-prev"><span class="set-pc-plus">${li("plus")}</span></div><div class="set-pc-name">${t("pc.add")}</div></button></div>`;
   h += `<div class="set-pieces-hint muted small" style="grid-column:1/-1">${t("pc.format")}<button class="pc-guide" data-pc-guide="1">${guideIcon()}${t("pc.guide")}</button></div>`;
   if (sets.length <= 1) {
     h += `<div class="set-pieces-hint muted small">${t("set.pieces_hint")}</div>`;
@@ -421,7 +457,7 @@ function settingsPieceSetsHTML() {
   return h;
 }
 
-const guideIcon = () => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M8 7h8M8 11h6"/></svg>`;
+const guideIcon = () => li("book");
 function settingsScenesHTML() {
   if (cachedScenes === null) {
     cachedScenes = [];
@@ -449,16 +485,20 @@ const togRow = (k, label, desc) => `
 </label>`;
 
 const ctlRow = (label, desc, ctl) => `
-<div class="set-row set-row-2col">
+<div class="set-row set-row-2col${/class="(seg|range)|type="password"/.test(ctl) ? " wide-ctl" : ""}">
   <div class="set-row-text"><div class="set-row-k">${label}</div>${desc ? `<div class="set-row-d">${desc}</div>` : ""}</div>
   <div class="set-row-ctl">${ctl}</div>
 </div>`;
+
+// theme and language are dropdowns, like everywhere in the family
+const langPick = () => `<select data-pick-lang="1">${Object.keys(I18N).map((l) => `<option value="${l}"${Settings.lang === l ? " selected" : ""}>${esc(I18N[l]["lang.name"] || l)}</option>`).join("")}</select>`;
+const themeRow = () => ctlRow(t("if.theme"), "", `<select data-pick-theme="1">${["system", "dark", "light"].map((k) => `<option value="${k}"${uiTheme() === k ? " selected" : ""}>${t("if.theme." + k)}</option>`).join("")}</select>`);
 
 function dataRowHTML(kind, label, desc) {
   return `
 <div class="set-row set-row-2col">
   <div class="set-row-text"><div class="set-row-k">${label}</div><div class="set-row-d">${desc}</div></div>
-  <div class="set-row-ctl" style="display:flex;justify-content:flex-end">
+  <div class="set-row-ctl">
     <button class="set-btn-danger" data-set-reset="${kind}">${t("set.reset")}</button>
   </div>
 </div>`;
@@ -494,24 +534,24 @@ function getSearchableItems() {
     { cat: "analysis", id: "move_times", label: t("set.move_times"), desc: t("set.move_times_d"), html: () => togRow("moveTimes", t("set.move_times"), t("set.move_times_d")) },
     { cat: "analysis", id: "depth", label: t("set.depth"), desc: t("set.depth_d"), html: () => ctlRow(t("set.depth"), t("set.depth_d"), `<div class="seg">${[[14, "fast"], [16, "std"], [18, "deep"]].map(([d, k]) => `<button class="btn sm${((LIB.config && LIB.config.depth) || 16) === d ? " on" : ""}" data-depth="${d}">${t("set.depth_" + k)}</button>`).join("")}</div>`) },
     { cat: "analysis", id: "explorer", label: t("set.explorer"), desc: t("set.explorer_d"), html: () => `<label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="explorerOn"${LIB.config && LIB.config.explorer === false ? "" : " checked"}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.explorer")}</div><div class="set-row-d">${t("set.explorer_d")}</div></div></label>` },
-    { cat: "analysis", id: "rebook", label: t("set.rebook"), desc: t("set.rebook_d"), html: () => ctlRow(t("set.rebook"), t("set.rebook_d"), `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn sm" data-act="rebook" id="rebookBtn">${t("set.rebook_btn")}</button><span class="small muted" id="rebookSt"></span></div>`) },
-    { cat: "analysis", id: "token", label: t("set.token"), desc: t("set.token_d"), html: () => ctlRow(t("set.token"), t("set.token_d") + (LIB.config && LIB.config.hasLichessToken ? " " + t("set.token_saved") : ""), `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lichessTok" type="password" autocomplete="off" spellcheck="false" placeholder="lip_…" style="max-width:220px"><button class="btn sm" data-act="save-token">${t("set.token_save")}</button></div>`) },
+    { cat: "analysis", id: "rebook", label: t("set.rebook"), desc: t("set.rebook_d"), html: () => ctlRow(t("set.rebook"), t("set.rebook_d"), `<span class="small muted" id="rebookSt"></span><button class="btn" data-act="rebook" id="rebookBtn">${t("set.rebook_btn")}</button>`) },
+    { cat: "analysis", id: "token", label: t("set.token"), desc: t("set.token_d"), html: () => ctlRow(t("set.token"), t("set.token_d") + (LIB.config && LIB.config.hasLichessToken ? " " + t("set.token_saved") : ""), `<input id="lichessTok" type="password" autocomplete="off" spellcheck="false" placeholder="lip_…" style="max-width:220px"><button class="btn" data-act="save-token">${t("set.token_save")}</button>`) },
 
     { cat: "puzzles", id: "puzzles_placeholder", label: t("set.cat_puzzles"), desc: t("set.puzzles_placeholder"), html: () => `<p class="muted set-puzzles-placeholder">${t("set.puzzles_placeholder")}</p>` },
 
     { cat: "sound", id: "sound_master", label: t("set.sound_master"), desc: t("set.sound_master_d"), html: () => `<label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="sndOn"${Sound.on ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.sound_master")}</div><div class="set-row-d">${t("set.sound_master_d")}</div></div></label>` },
-    { cat: "sound", id: "sound_volume", label: t("set.sound_volume"), desc: "", html: () => ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`) },
+    { cat: "sound", id: "sound_volume", label: t("set.sound_volume"), desc: "", html: () => ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol">`) },
 
-    { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`) },
+    { cat: "interface", id: "language", label: t("set.language"), desc: t("set.language_d"), html: () => ctlRow(t("set.language"), t("set.language_d"), langPick()) },
     { cat: "board", id: "background", label: t("set.background"), desc: t("set.background_d") + " " + t("set.scenes"), html: () => `<div class="set-group"><div class="set-subheading">${t("set.background")}</div>${apBackgroundHTML()}</div>` },
-    { cat: "interface", id: "dark_mode", label: t("if.dark"), desc: t("if.dark_d"), html: () => togRow("darkMode", t("if.dark"), t("if.dark_d")) },
+    { cat: "interface", id: "dark_mode", label: t("if.theme"), desc: t("if.theme.dark") + " " + t("if.theme.light"), html: () => themeRow() },
     { cat: "interface", id: "ratings", label: t("if.ratings"), desc: t("if.ratings_d"), html: () => togRow("showRatings", t("if.ratings"), t("if.ratings_d")) },
     { cat: "interface", id: "features", label: t("if.features"), desc: t("if.streaks") + " " + t("if.postgame") + " " + t("if.icons"), html: () => featuresHTML() },
     { cat: "interface", id: "sidebar", label: t("sb.title"), desc: t("sb.desc"), html: () => sidebarSectionHTML() },
-    { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`) },
-    { cat: "board", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim" style="max-width:200px">`) },
-    { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`) },
-    ...((Settings.bg || "").startsWith("custom:") ? [{ cat: "board", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur" style="max-width:200px">`) }] : []),
+    { cat: "interface", id: "ui_blur", label: t("set.ui_blur"), desc: t("set.ui_blur_d"), html: () => ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur">`) },
+    { cat: "board", id: "bg_dim", label: t("set.bg_dim"), desc: t("set.bg_dim_d"), html: () => ctlRow(t("set.bg_dim"), t("set.bg_dim_d"), `<input class="range" type="range" min="0" max="0.8" step="0.05" value="${Settings.bgDim ?? 0.35}" data-range="bgDim">`) },
+    { cat: "interface", id: "ui_opacity", label: t("set.ui_opacity"), desc: t("set.ui_opacity_d"), html: () => ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity">`) },
+    ...((Settings.bg || "").startsWith("custom:") ? [{ cat: "board", id: "bg_blur", label: t("set.bg_blur"), desc: t("set.bg_blur_d"), html: () => ctlRow(t("set.bg_blur"), t("set.bg_blur_d"), `<input class="range" type="range" min="0" max="16" step="1" value="${Settings.bgBlur ?? 0}" data-range="bgBlur">`) }] : []),
 
     { cat: "account", id: "account", label: t("set.accounts"), desc: "chess.com/" + ((LIB.config && LIB.config.username) || ""), html: () => settingsAccountsHTML() },
 
@@ -529,7 +569,7 @@ function renderSettingsRight(resetScroll = false) {
     const q = setQ.toLowerCase();
     const items = getSearchableItems().filter((item) => (item.label + " " + item.desc).toLowerCase().includes(q));
     if (!items.length) {
-      el.innerHTML = `<h2 class="set-sec-title">${t("nav.settings")}</h2><div class="empty muted">${t("set.no_results")}</div>`;
+      el.innerHTML = `<div class="empty">${li("search")}${t("set.no_results")}</div>`;
       el.scrollTop = keepScroll;
       return;
     }
@@ -570,15 +610,15 @@ function renderSettingsRight(resetScroll = false) {
   } else if (setTab === "sound") {
     body = `<div class="set-group">
       <label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" id="sndOn"${Sound.on ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("set.sound_master")}</div><div class="set-row-d">${t("set.sound_master_d")}</div></div></label>
-      ${ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol" style="max-width:240px">`)}
+      ${ctlRow(t("set.sound_volume"), "", `<input class="range" type="range" min="0" max="1" step="0.05" value="${Sound.volume}" id="sndVol">`)}
     </div>`;
   } else if (setTab === "interface") {
     body = `<div class="set-group">
-      ${ctlRow(t("set.language"), t("set.language_d"), `<div class="seg">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>`)}
-      ${togRow("darkMode", t("if.dark"), t("if.dark_d"))}
+      ${ctlRow(t("set.language"), t("set.language_d"), langPick())}
+      ${themeRow()}
       ${togRow("showRatings", t("if.ratings"), t("if.ratings_d"))}
-      ${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur" style="max-width:200px">`)}
-      ${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity" style="max-width:200px">`)}
+      ${ctlRow(t("set.ui_blur"), t("set.ui_blur_d"), `<input class="range" type="range" min="0" max="24" step="1" value="${Settings.uiBlur ?? 6}" data-range="uiBlur">`)}
+      ${ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity">`)}
     </div>
     ${featuresHTML()}
     ${sidebarSectionHTML()}`;
@@ -593,14 +633,14 @@ function renderSettingsRight(resetScroll = false) {
     <div class="set-group">
       <div class="set-row set-row-2col">
         <div class="set-row-text"><div class="set-row-k">${t("upd.title")}</div><div class="set-row-d" id="updInfo">${t("upd.version", { v: (API.version || "") })}</div></div>
-        <div class="set-row-ctl" style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="check-update" id="updBtn">${t("upd.check")}</button></div>
+        <div class="set-row-ctl"><button class="btn" data-act="check-update" id="updBtn">${t("upd.check")}</button></div>
       </div>
       <label class="set-row set-row-toggle"><div class="sw2"><input type="checkbox" data-set="autoUpdate"${Settings.autoUpdate !== false ? " checked" : ""}><span></span></div><div class="set-row-text"><div class="set-row-k">${t("upd.auto")}</div><div class="set-row-d">${t("upd.auto_d")}</div></div></label>
     </div>
     <div class="set-group">
       <div class="set-row set-row-2col">
         <div class="set-row-text"><div class="set-row-k">${t("set.storage")}</div><div class="set-row-d" id="storageInfo">${t("set.storage_loading")}</div></div>
-        <div class="set-row-ctl" style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="clean-cache" id="cleanCacheBtn">${t("set.storage_clean")}</button></div>
+        <div class="set-row-ctl"><button class="btn" data-act="clean-cache" id="cleanCacheBtn">${t("set.storage_clean")}</button></div>
       </div>
     </div>`;
   }
@@ -681,7 +721,7 @@ function settingsAccountsHTML() {
         <div class="set-acc-actions">
           ${isActive ? `<span class="set-acc-pill">${t("set.account_active")}</span>` : `<button class="btn sm" data-act="switch-acc" data-user="${esc(u)}">${t("set.account_switch")}</button>`}
           <div class="set-acc-del-wrap" data-del-wrap="${esc(u)}">
-            <button class="set-acc-del-btn" data-act="remove-acc" data-user="${esc(u)}" title="${t("set.account_remove")}" aria-label="${t("set.account_remove")}">×</button>
+            <button class="set-acc-del-btn" data-act="remove-acc" data-user="${esc(u)}" title="${t("set.account_remove")}" aria-label="${t("set.account_remove")}">${li("trash")}</button>
           </div>
         </div>
       </div>`;
@@ -694,18 +734,18 @@ function settingsAccountsHTML() {
       <div class="set-acc-form-row">
         <span class="set-acc-pre">chess.com/</span>
         <input type="text" id="addAccUser" placeholder="${t("set.account_add_ph")}" autocomplete="off" spellcheck="false" class="set-acc-input">
-        <button class="btn green sm" id="addAccSubmit" data-act="submit-add-acc">${t("set.account_add")}</button>
-        <button class="btn sm" data-act="cancel-add-acc">${t("set.account_cancel")}</button>
+        <button class="btn green" id="addAccSubmit" data-act="submit-add-acc">${t("set.account_add")}</button>
+        <button class="btn" data-act="cancel-add-acc">${t("set.account_cancel")}</button>
       </div>
       <div class="set-acc-err" id="addAccErr"></div>
     </div>`;
   } else {
     addHtml = `<div class="set-acc-add-wrap">
-      <button class="btn sm green" data-act="show-add-acc">+ ${t("set.account_add")}</button>
+      <button class="btn" data-act="show-add-acc">${li("plus")}${t("set.account_add")}</button>
     </div>`;
   }
 
-  return listHtml + addHtml;
+  return `<div class="set-group">${listHtml}${addHtml}</div>`;
 }
 
 async function switchAccount(username) {
@@ -874,8 +914,7 @@ function positionAccountPopup() {
   const pop = $("accountPopup");
   if (!chip || !pop) return;
   const r = chip.getBoundingClientRect();
-  pop.style.left = Math.max(8, r.left) + "px";
-  pop.style.bottom = (window.innerHeight - r.top + 6) + "px";
+  pop.style.left = r.right + 8 + "px"; pop.style.top = "auto"; pop.style.bottom = Math.max(10, innerHeight - r.bottom) + "px"; pop.style.transformOrigin = "left bottom";
 }
 
 function renderAccountPopup() {
@@ -899,7 +938,7 @@ function renderAccountPopup() {
       ? `<span class="avatar sm" style="background-image:url(${esc(acc.avatar)})"></span>`
       : `<span class="avatar sm">${esc((u || "?")[0].toUpperCase())}</span>`;
     const check = isActive
-      ? `<span class="acc-pop-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></span>`
+      ? `<span class="acc-pop-check" aria-hidden="true">${li("check")}</span>`
       : `<span class="acc-pop-check blank" aria-hidden="true"></span>`;
     itemsHtml += `<button class="acc-pop-item${isActive ? " active" : ""}" data-act="pop-switch-acc" data-user="${esc(u)}" role="menuitem" tabindex="-1">
       ${av}
@@ -907,7 +946,7 @@ function renderAccountPopup() {
       ${check}
     </button>`;
   });
-  const addIcon = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
+  const addIcon = li("plus");
   const addHtml = `<button class="acc-pop-item acc-pop-add" data-act="pop-add-acc" role="menuitem" tabindex="-1">
     <span class="avatar sm acc-pop-add-icon">${addIcon}</span>
     <span class="acc-pop-name">${t("set.account_add")}…</span>
@@ -934,7 +973,7 @@ function closeAccountPopup(returnFocus = false) {
   const el = $("accountPopup");
   if (!el || el.hidden) return;
   el.classList.remove("open");
-  el.hidden = true;
+  el.hidden = true; setTimeout(() => { if (!el.classList.contains("open")) el.hidden = true; }, 200);
   const chip = $("meChip");
   if (chip) {
     chip.setAttribute("aria-expanded", "false");
@@ -1064,23 +1103,14 @@ function renderSettings() {
     }
   }
 
+  const host = isPhone() ? $("page") : $("setBox");
   const tabsHtml = SET_CATS.map((c) =>
     `<button class="set-cat-btn${setTab === c && !setQ ? " active" : ""}" data-set-tab="${c}"><span class="set-cat-ic">${catIcon(c)}</span><span class="set-cat-name">${t("set.cat_" + c)}</span></button>`
   ).join("");
 
-  $("page").innerHTML = `
-    <h1 class="set-page-title"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>${t("nav.settings")}</h1>
-    <div class="set-card">
-      <div class="set-sidebar">
-        <div class="set-search-wrap">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="setSearch" placeholder="${t("set.search_ph")}" value="${esc(setQ)}" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="set-tabs">${tabsHtml}</div>
-      </div>
-      <div class="set-content" id="setContent"></div>
-    </div>`;
-
+  host.innerHTML = `
+    <div class="setHead"><h2>${t("nav.settings")}</h2>${findBox('id="setSearch"', t("set.search_ph"), setQ)}<button class="iconbtn" data-act="close-settings" title="${esc(t("close"))}">${li("x")}</button></div>
+    <div class="set-card"><div class="set-tabs" data-gl="settabs">${tabsHtml}</div><div class="set-content" id="setContent"></div></div>`;
   renderSettingsRight();
 }
 
@@ -1094,6 +1124,11 @@ async function uploadBackground(file) {
 }
 
 // ================================================================== board-view panel
+function showCurMove() {               // the move on the board stays in sight in the list
+  const mw = $("mwrap"), cur = mw && mw.querySelector(".mv.cur"); if (!cur) return;
+  const top = cur.getBoundingClientRect().top - mw.getBoundingClientRect().top + mw.scrollTop;
+  if (top < mw.scrollTop + 4 || top > mw.scrollTop + mw.clientHeight - 36) mw.scrollTop = Math.max(0, top - mw.clientHeight / 2);
+}
 let lastCardHTML = null;
 function renderPanel(full = true) {
   let head = "", h, split = false;
@@ -1112,8 +1147,7 @@ function renderPanel(full = true) {
   body.classList.toggle("split", split); morph(body, h);
   if (!split) body.scrollTop = keepBody;
   const mw = $("mwrap"), cur = mw && mw.querySelector(".mv.cur");
-  if (mw) { mw.scrollTop = keepMw; if (cur) { const top = cur.getBoundingClientRect().top - mw.getBoundingClientRect().top + mw.scrollTop;
-    if (top < mw.scrollTop + 4 || top > mw.scrollTop + mw.clientHeight - 30) mw.scrollTop = Math.max(0, top - mw.clientHeight / 2); } else if (App.route === "play") mw.scrollTop = mw.scrollHeight; }
+  if (mw) { mw.scrollTop = keepMw; if (cur) showCurMove(); else if (App.route === "play") mw.scrollTop = mw.scrollHeight; }
   // the coach card types itself in and pops only when its text really changed; a tick with the same text leaves it alone
   const cb = body.querySelector(".cbody"), cardEl = body.querySelector(".rcard") || body.querySelector(".bubble");
   lastCardHTML = cardEl ? cardEl.innerHTML : null;
@@ -1126,14 +1160,14 @@ function renderPanel(full = true) {
   let cta = "";
   if (App.route === "game" && App.mode === "review" && R.g) {
     if (!R.g.plies.length) cta = `<div class="muted" style="font-size:13px;text-align:center;padding:6px 4px">${t("review.no_moves")}</div>`;
-    else if (R.g.unreviewed) cta = R.job ? "" : `<button class="btn green wide" data-act="do-review">★ ${t("hist.review")}</button>`;
+    else if (R.g.unreviewed) cta = R.job ? "" : `<button class="btn green wide" data-act="do-review">${t("hist.review")}</button>`;
     else if (R.k === 0) cta = `<button class="btn green wide" data-act="start">${t("review.start")}</button>`;
   } else if (App.mode === "explore") cta = `<button class="btn green wide" data-act="explore-exit">${t("explore.back")}</button>`;
-  else if (App.mode === "guess") cta = G.phase === "graded" && !G.busy ? `<button class="btn green wide" data-act="guess-continue">${t("review.next")} →</button>` : G.phase === "end" ? `<button class="btn green wide" data-act="guess-stop">${t("guess.back")}</button>` : "";
+  else if (App.mode === "guess") cta = G.phase === "graded" && !G.busy ? `<button class="btn green wide" data-act="guess-continue">${t("review.next")}${li("right")}</button>` : G.phase === "end" ? `<button class="btn green wide" data-act="guess-stop">${t("guess.back")}</button>` : "";
   else if (App.mode === "solve" && P.done && !P.view) cta = P.source === "retry" ? `<button class="btn green wide" data-act="back">${t("prac.continue")}</button>` : P.source === "daily" ? `<button class="btn green wide" data-act="back-to" data-to="puzzles">${t("back")}</button>` : `<button class="btn green wide" data-act="next-puzzle">${t("review.next")} <span class="kbd">N</span></button>`;
   else if (App.route === "play" && API.on) {
     if (PL.state === "setup") cta = `<button class="btn green wide" data-act="play">${t("play.play")}</button>`;
-    else if (PL.state === "over") cta = PL.reviewGameId ? `<button class="btn green wide" data-act="open-played">${t("play.open_review")}</button>` : `<button class="btn green wide" data-act="review-played" ${PL.submitted ? "disabled" : ""}>${PL.submitted ? t("job.title") + "…" : "★ " + t("review.title")}</button>`;
+    else if (PL.state === "over") cta = PL.reviewGameId ? `<button class="btn green wide" data-act="open-played">${t("play.open_review")}</button>` : `<button class="btn green wide" data-act="review-played" ${PL.submitted ? "disabled" : ""}>${PL.submitted ? t("job.title") + "…" : t("review.title")}</button>`;
   }
   morph($("pcta"), cta);
   let nav = { prev: false, next: false, play: false };
@@ -1142,7 +1176,7 @@ function renderPanel(full = true) {
   else if (App.mode === "solve" && P.view) nav = { prev: P.view.k > 0, next: P.view.k < P.view.frames.length - 1 };
   // the five step/play buttons belong to the move-by-move review: hidden on the summary until "Start Review" is pressed
   const summaryOnly = App.route === "game" && App.mode === "review" && R.g && !R.g.unreviewed && R.k === 0 && !R.g._started;
-  document.querySelector(".pfoot .nav").hidden = !!summaryOnly;
+  document.querySelector(".pfoot .nav").hidden = !!summaryOnly || ["play", "rush", "battle"].includes(App.route);
   $("nFirst").disabled = $("nPrev").disabled = !nav.prev; $("nNext").disabled = $("nLast").disabled = !nav.next; $("nPlay").disabled = !nav.play;
 }
 function rerender() {
@@ -1154,24 +1188,25 @@ function rerender() {
 }
 
 // ================================================================== events
-$("side").addEventListener("click", (e) => {
+const onNav = (e) => {
   const b = e.target.closest("[data-route]"); if (!b) return;
-  if (b.id === "navPuzzles") { typeof togglePuzzlesFlyout === "function" && togglePuzzlesFlyout(); return; }
-  if (typeof closePuzzlesFlyout === "function") closePuzzlesFlyout(true);
-  Sound.unlock(); go(b.dataset.route); route();
-});
+  Sound.unlock();
+  if (b.dataset.route === "settings" && setOpen) return closeSettings();
+  go(b.dataset.route); route();
+};
+$("side").addEventListener("click", onNav); $("puzzlesFlyout").addEventListener("click", onNav);
 window.addEventListener("popstate", route);
 document.addEventListener("click", async (e) => {
   if (!e.target.closest("#accountPopup") && !e.target.closest("#meChip")) {
     closeAccountPopup();
   }
-  if (!e.target.closest(".main")) return;
+  if (!e.target.closest(".main, #setOverlay")) return;
   Sound.unlock();
   const rv = e.target.closest("[data-review]");
   if (rv) { e.stopPropagation(); await openGame(rv.dataset.review); startReview(); return; }
   const row = e.target.closest("[data-game]"); if (row) { openGame(row.dataset.game); return; }
   const hp = e.target.closest("[data-hpage]"); if (hp) { if (!hp.disabled) histGoPage(+hp.dataset.hpage); return; }
-  const ht = e.target.closest("[data-htab]"); if (ht) { HV.tab = ht.dataset.htab; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
+  const ht = e.target.closest("[data-htab]"); if (ht) { const order = ["all", "chesscom", "bot", "reviewed"]; histSlide(Math.sign(order.indexOf(ht.dataset.htab) - order.indexOf(HV.tab))); HV.tab = ht.dataset.htab; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
   const tb = e.target.closest("[data-set-tab]");
   if (tb) {
     setTab = tb.dataset.setTab;
@@ -1179,8 +1214,9 @@ document.addEventListener("click", async (e) => {
     setQ = "";
     const si = $("setSearch");
     if (si) si.value = "";
-    document.querySelectorAll(".set-cat-btn").forEach((b) => b.classList.toggle("active", b.dataset.setTab === setTab));
-    renderSettingsRight(true);
+    const tabs = [...document.querySelectorAll(".set-cat-btn")], was = tabs.findIndex((b) => b.classList.contains("active")), now = tabs.indexOf(tb);
+    tabs.forEach((b) => b.classList.toggle("active", b === tb));
+    const box = $("setContent"); if (box && !isPhone() && was !== now) swap(box, () => renderSettingsRight(true), 0, Math.sign(now - was)); else renderSettingsRight(true);
     return;
   }
   if (App.route === "settings" && (apClick(e) || sbClick(e))) return;
@@ -1203,7 +1239,7 @@ document.addEventListener("click", async (e) => {
     handleResetClick(rst);
     return;
   }
-  const lg = e.target.closest("#page [data-lang]"); if (lg) { Settings.lang = lg.dataset.lang; applySettings(); applyI18n(); applySidebar(); renderSettings(); return; }
+  const lg = e.target.closest("#page [data-lang]"); if (lg) { setLang(lg.dataset.lang); return; }
   const st = e.target.closest("[data-set-theme]"); if (st) { Settings.theme = st.dataset.setTheme; applySettings(); Board.refresh(); renderSettingsRight(); return; }
   const dp = e.target.closest("[data-depth]");
   if (dp) { api("/api/config", { depth: +dp.dataset.depth }).then((c) => { LIB.config = c; renderSettingsRight(); toast(t("set.depth_saved", { d: c.depth })); }).catch((er) => toast(esc(er.message))); return; }
@@ -1219,7 +1255,8 @@ document.addEventListener("click", async (e) => {
   const pt = e.target.closest("[data-pl-tc]"); if (pt) { PL.tc = pt.dataset.plTc; store.set("playTc", PL.tc); renderPanel(); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
-  if (a === "back-to") { if (b.dataset.to === "game-back") { App.mode = "review"; showReview(null); } else { go(b.dataset.to); route(); } }
+  if (a === "close-settings") closeSettings();
+  else if (a === "back-to") { if (b.dataset.to === "game-back") { App.mode = "review"; showReview(null); } else { go(b.dataset.to); route(); } }
   else if (a === "srs-review-due") { if (typeof startDueSession === "function") startDueSession(); }
   else if (a === "settings") { go("settings"); route(); }
   else if (a === "do-review") startReview();
@@ -1260,7 +1297,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "explore-exit") exitExplore();
   else if (a === "practice-game") { await loadAllReviews().catch(() => {}); P.filter = { theme: "all", phase: "all", game: R.g.id, unsolved: false }; P.source = "practice"; go("practice"); App.route = "practice"; markNav("practice"); buildQueue(); startPuzzle(P.queue[0] || null, "practice"); }
   else if (a === "theme" || a === "phase") { P.filter = { theme: a === "theme" ? b.dataset.theme : "all", phase: a === "phase" ? b.dataset.phase : "all", game: "all", unsolved: false }; P.source = "practice"; P.z = null; go("practice"); App.route = "practice"; markNav("practice"); showView("vBoard"); buildQueue(); startPuzzle(P.queue[0] || null, "practice"); }
-  else if (a === "hist-refresh") { b.disabled = true; try { await loadHistory(true); toast(t("hist.updated")); } catch (err) { toast(esc(err.message)); } renderHistory(); }
+  else if (a === "hist-refresh") { b.disabled = true; b.classList.add("spin"); try { await loadHistory(true); toast(t("hist.updated")); } catch (err) { toast(esc(err.message)); } renderHistory(); }
   else if (a === "hist-retry") renderHistory();
   else if (a === "hist-more") onHistMore();
   else if (a === "rebook") startRebook();
@@ -1283,7 +1320,7 @@ document.addEventListener("click", async (e) => {
     }
     b.dataset.confirming = "1";
     const origHtml = b.innerHTML;
-    b.innerHTML = `⚠️ ${t("play.resign_confirm")}`;
+    b.innerHTML = t("play.resign_confirm");
     b.classList.add("confirming");
     setTimeout(() => {
       if (b && b.dataset.confirming === "1") {
@@ -1317,6 +1354,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "cancel-add-acc") { setAddAccOpen = false; renderSettingsRight(); }
   else if (a === "submit-add-acc") { submitAddAccount(); }
 });
+function setLang(l) { Settings.lang = l; applySettings(); applyI18n(); applySidebar(); if (shownRoute && !isPhone()) setBar($("barTitle").textContent); renderSettings(); }
 document.addEventListener("input", (e) => {
   if (App.route === "settings" && apInput(e)) return;
   if (e.target.id === "setSearch") {
@@ -1326,7 +1364,7 @@ document.addEventListener("input", (e) => {
     return;
   }
   const hv = e.target.dataset && e.target.dataset.hv;
-  if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; HV.page = 1; const pos = e.target.selectionStart; renderHistory().then(() => { const i = document.querySelector('[data-hv="q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
   if (e.target.dataset && e.target.dataset.pl === "level") { PL.level = +e.target.value; store.set("playLevel", PL.level); const lv = API.levels[PL.level - 1]; const host = e.target.closest(".lvl"); if (host && lv) host.querySelector(".lv span:last-child").innerHTML = `<b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span>`; return; }
   const rg = e.target.dataset && e.target.dataset.range; if (rg) { Settings[rg] = +e.target.value; applySettings(); return; }
   if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
@@ -1334,6 +1372,8 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   if (App.route === "settings" && (apChange(e) || sbChange(e))) return;
   const d = e.target.dataset || {};
+  if (d.pickLang) { setLang(e.target.value); return; }
+  if (d.pickTheme) { setUiTheme(e.target.value); return; }
   if (d.hpageIn) { histGoPage(+e.target.value); return; }
   if (d.hv === "tc" || d.hv === "sort") { HV[d.hv] = e.target.value; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
   if (d.f) { P.filter[d.f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; buildQueue(); startPuzzle(P.queue[0] || null, "practice"); return; }
@@ -1383,7 +1423,10 @@ document.addEventListener("keydown", (e) => {
     submitAddAccount();
     return;
   }
-  if (e.target.closest && e.target.closest("select, input, textarea")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { const i = document.querySelector(setOpen ? "#setSearch" : '#barMid [data-hv="q"]'); if (i && i.offsetWidth) { i.focus(); i.select(); e.preventDefault(); } return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === ",") { e.preventDefault(); if (setOpen) closeSettings(); else { go("settings"); route(); } return; }
+  if (setOpen) { if (e.key === "Escape") { e.preventDefault(); closeSettings(); } return; }
+  if (e.target.closest && e.target.closest("select, input, textarea")) { if (e.key === "Escape") e.target.blur(); return; }
   if (!$("vBoard").classList.contains("on")) return;
   const k = e.key.toLowerCase();
   if (e.key === "ArrowLeft") { navStep(-1); e.preventDefault(); }
@@ -1404,7 +1447,6 @@ let rsz = null; window.addEventListener("resize", () => { clearTimeout(rsz); rsz
 // ================================================================== boot
 (async function boot() {
   applySettings(); applyI18n(); applySidebar(); drawSoundIcon(); Sound.init();
-  $("logoMark").style.backgroundImage = `url(${PIECES.N})`;
   await apiInit();
   validatePieceSet();
   validateScene();

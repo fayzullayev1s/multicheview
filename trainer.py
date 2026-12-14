@@ -31,6 +31,7 @@ import chess.pgn
 import analyze_games as AG
 import chesscom
 import explorer
+import legacy
 import openings
 import rebook
 import updater
@@ -40,21 +41,13 @@ FROZEN = getattr(sys, "frozen", False)                      # running as the pac
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))     # read-only resources: page, photos, openings, engine
 
 
-def user_dir():
-    """Where the installed app keeps its own files (settings, reviews, downloads): never inside the app bundle."""
-    if sys.platform == "darwin":
-        return os.path.expanduser("~/Library/Application Support/Multichess")
-    if sys.platform.startswith("win"):
-        return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Multichess")
-    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "multichess")
-
-
-APPDIR = user_dir() if FROZEN else HERE
-LOG_FILE = os.path.join(APPDIR, "multichess.log")
+# Where the installed app keeps its own files (settings, reviews, downloads): never inside the app bundle.
+APPDIR = legacy.user_dir() if FROZEN else HERE
+LOG_FILE = os.path.join(APPDIR, "multip-awn.log")
 
 
 def log(msg):
-    """A small diagnostic log (engine restarts, slow positions, review start/end). Kept under 1 MB; see APPDIR/multichess.log."""
+    """A small diagnostic log (engine restarts, slow positions, review start/end). Kept under 1 MB; see APPDIR/multip-awn.log."""
     try:
         os.makedirs(APPDIR, exist_ok=True)
         if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > 1_000_000:
@@ -707,7 +700,7 @@ def save_piece_set(name, files):
     for old in os.listdir(folder):                              # replacing a set: drop files of the other format
         if old.endswith(".svg" if ext == "png" else ".png"):
             os.remove(os.path.join(folder, old))
-    open(os.path.join(folder, ".custom"), "w").write("custom piece set added in Multichess\n")
+    open(os.path.join(folder, ".custom"), "w").write("custom piece set added in MultiP-awn\n")
     return dict(list_piece_sets(), saved=slug)
 
 
@@ -715,7 +708,7 @@ def open_piece_guide(lang):
     """Open the "make your own piece set" PDF in the language of the interface with the computer's own PDF viewer."""
     code = {"uz": "UZ", "ru": "RU"}.get(str(lang), "EN")
     for root in (os.path.join(HERE, "guides"), os.path.join(HERE, "docs")):      # packaged app / running from source
-        path = os.path.join(root, f"Multichess-Piece-Set-Guide-{code}.pdf")
+        path = os.path.join(root, f"MultiP-awn-Piece-Set-Guide-{code}.pdf")
         if os.path.isfile(path):
             break
     else:

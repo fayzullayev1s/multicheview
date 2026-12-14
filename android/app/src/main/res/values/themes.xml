@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- the window is painted in the app's background colour before the page loads, so the start never flashes white -->
-    <style name="Theme.Multichess" parent="android:Theme.Material.NoActionBar">
+    <!-- the window is painted in the page's own colour before the page loads (light here, dark in values-night), so the start never flashes -->
+    <style name="Theme.MultiPawn" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bar</item>
-        <item name="android:navigationBarColor">@color/bar</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
     </style>
-    <color name="bg">#312E2B</color>
-    <color name="bar">#262421</color>
+    <color name="bg">#FAFAFA</color>
+    <bool name="light">true</bool>
 </resources>

@@ -5,9 +5,9 @@
 document.documentElement.classList.add("mobile");
 
 const MUI = {
-  // the play button's knight: our own flat drawing (body, mane strip, base), white.
+  // the play button's knight: our own flat drawing (body, mane strip, base), in the button's own colour.
   // The viewBox centres it optically, not by its box: the heavy base and mane pull the eye down-right, so it sits a little up-left.
-  knight: '<svg viewBox="-4.05 3.5 100 100" aria-hidden="true"><g fill="#fff">' +
+  knight: '<svg viewBox="-4.05 3.5 100 100" aria-hidden="true"><g fill="currentColor">' +
     '<path d="M24 77C25.5 66 33 58 42.5 52.5C37 55 30 57.5 22.5 60C15.5 62.5 7 61 6.5 55C6 50 9 46 13.5 41.5C19.5 35 25 27.5 29.5 20.5L31.5 8C36 10 39.5 13.5 42 17.5C56 18.5 68 29.5 70 45.5C71 57 71 67 71 77Z"/>' +
     '<path d="M46.5 9C66 10 80 24.5 81.5 44.5C82.3 55 81.3 64 78.5 73C77 63 76.3 54.5 75.5 46C74 31 63 18 47 15Z"/>' +
     '<path d="M23.5 81H76.5A5.5 5.5 0 0 1 82 86.5V92A3 3 0 0 1 79 95H21A3 3 0 0 1 18 92V86.5A5.5 5.5 0 0 1 23.5 81Z"/></g></svg>',
@@ -45,13 +45,17 @@ function mPhoneIsDark() {
 function mApplyTheme() {
   const mode = Settings.mTheme || "system";
   Settings.darkMode = mode === "system" ? mPhoneIsDark() : mode === "dark";
+  try { if (window.MCApp && MCApp.look) MCApp.look(Settings.darkMode !== false); } catch (e) { /* older app */ }      // the phone's bars follow
   const scale = { s: 0.92, m: 1, l: 1.1 }[Settings.mText || "m"] || 1;
   // in the app the WebView scales all text (textZoom); in a browser only the CSS variable can do it
   const native = !!(window.MCApp && MCApp.textZoom);
   document.documentElement.style.setProperty("--m-text", native ? 1 : scale);
   if (native && mApplyTheme.zoom !== scale) { mApplyTheme.zoom = scale; try { MCApp.textZoom(Math.round(scale * 100)); } catch (e) { /* older app */ } }
 }
+if (Settings.mAwake === undefined) Settings.mAwake = true;      // on until it is turned off, and the switch says so
 applySettings = ((orig) => function () { mApplyTheme(); return orig.apply(this, arguments); })(applySettings);
+uiTheme = () => Settings.mTheme || "system";
+setUiTheme = (v) => { const draw = () => { Settings.mTheme = v; applySettings(); }; if (document.startViewTransition && !document.hidden) document.startViewTransition(draw); else draw(); };
 window.mcThemeChanged = () => { if ((Settings.mTheme || "system") === "system") applySettings(); };
 try { window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", window.mcThemeChanged); } catch (e) { /* old WebView */ }
 
@@ -88,7 +92,7 @@ showView = ((orig) => function () { orig.apply(this, arguments); requestAnimatio
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#mnav [data-mr]"); if (!b) return;
   Sound.unlock();
-  const r = b.dataset.mr;
+  const r = b.dataset.mr; if (r === App.route) return;
   if (r === "puzzles") return mPracticeSheet();
   go(r); route();
 });
@@ -126,11 +130,11 @@ function mHistoryRow(g, i) {
   let right;
   if (g.plies === 0) right = `<span class="macc none">${esc(t("hist.no_moves"))}</span>`;
   else if (g.reviewed) right = `<span class="macc">${acc != null ? acc.toFixed(1) : "–"}</span>`;
-  else if (g.reviewing) right = `<button class="mrvb" disabled aria-label="${esc(t("job.title"))}"><span class="spinner" style="width:20px;height:20px"></span></button>`;
-  else right = `<button class="mrvb" data-review="${esc(g.id)}" aria-label="${esc(t("hist.review"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path class="star" d="M12 6.2l1.75 3.6 3.95.55-2.86 2.78.68 3.93L12 15.2l-3.52 1.86.68-3.93L6.3 10.35l3.95-.55z"/></svg></button>`;
-  const rt = them.rating && Settings.showRatings !== false ? `<span>(${them.rating})</span>` : "";
+  else if (g.reviewing) right = `<button class="mrvb" disabled aria-label="${esc(t("job.title"))}"><span class="spinner"></span></button>`;
+  else right = `<button class="mrvb" data-review="${esc(g.id)}" aria-label="${esc(t("hist.review"))}">${li("insights")}</button>`;
+  const rt = them.rating && Settings.showRatings !== false ? `<span>${them.rating}</span>` : "";
   const resName = t(res === "W" ? "res.won" : res === "L" ? "res.lost" : "res.draw");
-  return `<div class="mrow" data-game="${esc(g.id)}" style="${HV.animated ? "animation:none" : "animation-delay:" + Math.min(i, 12) * 25 + "ms"}">
+  return `<div class="mrow" data-game="${esc(g.id)}">
     <span class="tci" title="${esc(tcLabel(g))}">${TC_ICON[g.timeClass] || TC_ICON.rapid}</span>
     ${thumbSVG(g.fen, !g.myWhite)}
     <div class="mrmid"><div class="mnm"><b>${esc(them.name || "?")}</b>${rt}</div><div class="mop">${esc(g.opening || howEnded(g.termination) || "")}</div></div>
@@ -162,7 +166,7 @@ renderHistory = async function () {
     <div class="mlhead">${esc(t("m.hist.list"))}<em>${list.length}</em><span>${esc(t("m.hist.acc"))}</span></div>
     <div class="mlist">${list.length ? list.slice(0, HV.shown).map(mHistoryRow).join("") : `<div class="empty">${t("hist.empty")}</div>`}${moreBoxHTML(list)}</div>`;
   window.scrollTo(0, keep);
-  HV.animated = true;
+  if (arriving) arrive(); else if (HV.from) { enter(pg.querySelector(".mlist"), HV.from, 0); HV.from = 0; }
 };
 function mHistoryFilterSheet() {
   const opt = (k, v, label) => `<button class="msh-item" data-sv="${k}:${v}"><span>${esc(label)}</span>${HV[k] === v ? mSvg(MUI.ic.check, "ck") : ""}</button>`;
@@ -180,8 +184,8 @@ async function mHistoryRefresh() {
 
 // ------------------------------------------------------------------ settings: a list of pages (#/settings, #/settings/<page>)
 // Each page shows the same controls as the desktop's settings tab, laid out as a flat list.
-const M_SET = { game: [["board", MUI.ic.board, "#4f7a28"], ["gameplay", MUI.ic.clock, "#2f6db0"], ["analysis", MUI.ic.pulse, "#b8641f"]],
-  app: [["sound", MUI.ic.sound, "#c0392b"], ["interface", MUI.ic.sliders, "#4b5d67"], ["account", MUI.ic.user, "#2a8a7a"], ["data", MUI.ic.data, "#6b675f"]] };
+const M_SET = { game: [["board", MUI.ic.board], ["gameplay", MUI.ic.clock], ["analysis", MUI.ic.pulse]],
+  app: [["sound", MUI.ic.sound], ["interface", MUI.ic.sliders], ["account", MUI.ic.user], ["data", MUI.ic.data]] };
 function mSetValue(c) {
   if (c === "analysis") { const d = (LIB.config && LIB.config.depth) || 16; return t("set.depth_" + (d <= 14 ? "fast" : d >= 18 ? "deep" : "std")); }
   if (c === "sound") return Sound.on ? Math.round(Sound.volume * 100) + "%" : "—";
@@ -200,13 +204,10 @@ renderSettingsRight = ((orig) => function () {
   return r;
 })(renderSettingsRight);
 function mSeg(name, cur, opts) {
-  return `<div class="mseg">${opts.map(([v, label]) => `<button class="${cur === v ? "on" : ""}" data-m="${name}" data-v="${v}">${esc(label)}</button>`).join("")}</div>`;
+  return `<div class="seg mseg" data-gl="m${name}">${opts.map(([v, label]) => `<button class="btn${cur === v ? " on" : ""}" data-m="${name}" data-v="${v}">${esc(label)}</button>`).join("")}</div>`;
 }
 function mInterfaceHTML() {
-  return `<div class="msh">${esc(t("m.theme"))}</div>` + mSeg("theme", Settings.mTheme || "system", ["system", "dark", "light"].map((k) => [k, t("m.theme." + k)])) +
-    `<div class="mnote">${esc(t("m.theme_d"))}</div>` +
-    `<div class="msh">${esc(t("set.language"))}</div>` + `<div class="seg mlang">${Object.keys(I18N).map((l) => `<button class="btn sm${Settings.lang === l ? " on" : ""}" data-lang="${l}">${I18N[l]["lang.name"] || l}</button>`).join("")}</div>` +
-    `<div class="mrowk">${esc(t("m.text"))}</div>` + mSeg("text", Settings.mText || "m", [["s", t("m.text.s")], ["m", t("m.text.m")], ["l", t("m.text.l")]]) +
+  return `<div class="set-group mtop">${themeRow()}${ctlRow(t("set.language"), "", langPick())}${ctlRow(t("m.text"), "", mSeg("text", Settings.mText || "m", [["s", t("m.text.s")], ["m", t("m.text.m")], ["l", t("m.text.l")]]))}</div>` +
     `<div class="msh">${esc(t("m.phone"))}</div><div class="set-group">${togRow("mVibe", t("m.vibe"), t("m.vibe_d"))}${togRow("mAwake", t("m.awake"), t("m.awake_d"))}</div>` +
     `<div class="msh">${esc(t("set.cat_interface"))}</div><div class="set-group">${togRow("showRatings", t("if.ratings"), t("if.ratings_d"))}` +
     ctlRow(t("set.ui_opacity"), t("set.ui_opacity_d"), `<input class="range" type="range" min="0.25" max="1" step="0.05" value="${Settings.uiOpacity ?? 1}" data-range="uiOpacity">`) + `</div>` + featuresHTML();
@@ -219,11 +220,11 @@ renderSettings = function () {
     setTab = page; setQ = "";
     $("page").innerHTML = `<header class="msbar"><button class="mib" data-m="set-back" aria-label="${esc(t("back"))}">${mSvg(MUI.ic.back)}</button><b>${esc(t("set.cat_" + page))}</b></header>
       <div class="set-content mset" id="setContent"></div>`;
-    renderSettingsRight(true); window.scrollTo(0, 0); return;
+    renderSettingsRight(true); window.scrollTo(0, 0); mSettingsIn(1); return;
   }
   const u = (LIB.config && LIB.config.username) || "", prof = (LIB.history && LIB.history.profile) || {};
   const av = prof.avatar ? `<span class="avatar" style="background-image:url(${esc(prof.avatar)})"></span>` : `<span class="avatar">${esc((u || "?")[0].toUpperCase())}</span>`;
-  const row = ([c, ic, col]) => `<button class="mlnk" data-m="set-open" data-v="${c}"><span class="mci" style="background:${col}">${mSvg(ic)}</span><span class="lab">${esc(t("set.cat_" + c))}</span><em>${esc(mSetValue(c))}</em>${mSvg(MUI.ic.chev, "chev")}</button>`;
+  const row = ([c, ic]) => `<button class="mlnk" data-m="set-open" data-v="${c}"><span class="mci">${mSvg(ic)}</span><span class="lab">${esc(t("set.cat_" + c))}</span><em>${esc(mSetValue(c))}</em>${mSvg(MUI.ic.chev, "chev")}</button>`;
   setQ = "";
   $("page").innerHTML = `<h1 class="mbig-t">${esc(t("nav.settings"))}</h1>
     <label class="msearch">${mSvg(MUI.ic.search)}<input type="text" id="setSearch" placeholder="${esc(t("set.search_ph"))}" autocomplete="off" spellcheck="false"></label>
@@ -233,8 +234,15 @@ renderSettings = function () {
       <div class="mgh">${esc(t("m.set.group_app"))}</div><div class="mins">${M_SET.app.map(row).join("")}</div>
     </div>
     <div class="set-content mset m-hide" id="setContent"></div>`;
-  window.scrollTo(0, keep);
+  window.scrollTo(0, keep); mSettingsIn(0);
 };
+// a page of settings comes in from the right, the list comes back from the left
+let mSetDeep = null;
+function mSettingsIn(deep) { const was = mSetDeep; mSetDeep = deep; if (arriving) arrive(); else if (was !== null && was !== deep) enter($("page"), deep ? 1 : -1, 0); }
+// pages of the desktop that had their name in the top bar: on a phone it stands on the page
+const mTitled = (draw, key) => function () { const r = draw.apply(this, arguments); if (!$("page").querySelector(".pz-empty-card")) $("page").insertAdjacentHTML("afterbegin", `<h1 class="mbig-t">${esc(t(key))}</h1>`); return r; };
+renderInsights = mTitled(renderInsights, "nav.insights");
+renderCustom = mTitled(renderCustom, "custom.title");
 
 // ------------------------------------------------------------------ board screens (review, play, puzzles)
 // Which board screen is up, so the CSS can lay each one out: data-mm on <html>.
@@ -247,6 +255,9 @@ function mBoardMode() {
 renderPanel = ((orig) => function () {
   const out = orig.apply(this, arguments);
   document.documentElement.dataset.mm = mBoardMode();
+  // what floats at the bottom now, so the panel leaves room for it (classes, as :has() is unknown to WebViews before 105)
+  const c = $("panel").classList, pr = $("nPrev");
+  c.toggle("has-cta", !!document.querySelector("#pcta > *")); c.toggle("has-act", !!document.querySelector("#pbody > .actions")); c.toggle("has-line", !!pr && !pr.disabled);
   if (window.mNavUpdate) mNavUpdate();                 // a game starting or ending hides or brings back the nav
   return out;
 })(renderPanel);
@@ -322,7 +333,6 @@ document.addEventListener("click", (e) => {
   else if (a === "rv-prev") { stopAuto(); stepReview(-1); }
   else if (a === "set-open") { go("settings/" + m.dataset.v); route(); }
   else if (a === "set-back") { if (window.MOBILE && MOBILE.depth > 0) history.back(); else { go("settings", true); route(); } }
-  else if (a === "theme") { Settings.mTheme = m.dataset.v; applySettings(); renderSettingsRight(); }
   else if (a === "text") { Settings.mText = m.dataset.v; applySettings(); renderSettingsRight(); }
 });
 

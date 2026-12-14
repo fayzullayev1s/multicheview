@@ -166,7 +166,7 @@ function liveFbHTML() {
   const last = PL.moves[PL.moves.length - 1];
   if (!Settings.liveFeedback || !last) return '<div id="livefb"></div>';
   const mine = last.w === PL.myWhite, ev = PL.evals[PL.moves.length];
-  if (!last.cls) return `<div class="livefb" id="livefb"><span class="spinner" style="width:16px;height:16px;border-width:2px"></span><span class="t">${t("play.judging", { san: "<b>" + esc(last.san) + "</b>" })}</span></div>`;
+  if (!last.cls) return `<div class="livefb" id="livefb"><span class="spinner"></span><span class="t">${t("play.judging", { san: "<b>" + esc(last.san) + "</b>" })}</span></div>`;
   return `<div class="livefb" id="livefb">${ic(last.cls)}<span class="t">${mine ? "" : t("review.opp_prefix")}<b>${esc(last.san)}</b> ${t("review.is")} ${clsVerdict(last.cls)}</span>${ev ? evChip(ev.cp, ev.mate) : ""}</div>`;
 }
 // Settings > Interface > Show post-game feedback: the coach's short recap of your moves once the game is over
@@ -194,17 +194,17 @@ function playPanel() {
   if (PL.state === "setup") {
     return coach(`<div class="head"><span class="t"><b>${t("play.new")}</b></span></div><p>${t("play.new_sub")}</p>`) +
       `<div class="lvl"><div class="lv"><span class="small muted">${t("play.strength")}</span><span><b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span></span></div><input type="range" min="1" max="${API.levels.length || 10}" value="${PL.level}" data-pl="level"></div>` +
-      `<div><div class="small muted" style="margin-bottom:6px">${t("play.i_play")}</div><div class="seg">` + ["white", "random", "black"].map((c) => `<button class="btn${PL.color === c ? " on" : ""}" data-pl-color="${c}">${plColorIcon(c)}${t("color." + c)}</button>`).join("") + "</div></div>" +
-      `<div><div class="small muted" style="margin-bottom:6px">${t("play.time")}</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(4,1fr)">` + Object.keys(TCS).map((k) => `<button class="btn sm${PL.tc === k ? " on" : ""}" data-pl-tc="${k}">${k === "none" ? t("play.no_clock") : k}</button>`).join("") + "</div></div>" +
+      `<div><div class="flabel">${t("play.i_play")}</div><div class="seg">` + ["white", "random", "black"].map((c) => `<button class="btn${PL.color === c ? " on" : ""}" data-pl-color="${c}">${plColorIcon(c)}${t("color." + c)}</button>`).join("") + "</div></div>" +
+      `<div><div class="flabel">${t("play.time")}</div><div class="seg grid4">` + Object.keys(TCS).map((k) => `<button class="btn sm${PL.tc === k ? " on" : ""}" data-pl-tc="${k}">${k === "none" ? t("play.no_clock") : k}</button>`).join("") + "</div></div>" +
       `<div class="setrow"><div><div class="k">${t("set.live_feedback")}</div><div class="d">${t("set.live_feedback_d")}</div></div><label class="sw2"><input type="checkbox" data-set="liveFeedback"${Settings.liveFeedback ? " checked" : ""}><span></span></label></div>` +
       `<div class="setrow"><div><div class="k">${t("set.play_eval")}</div></div><label class="sw2"><input type="checkbox" data-set="playEval"${Settings.playEval ? " checked" : ""}><span></span></label></div>`;
   }
   let h = "";
   if (PL.state === "playing") {
     const my = PL.pos.white === PL.myWhite;
-    h += coach(`<div class="head"><span class="t"><b>${t("play.vs", { bot: esc(botName()) })}</b> <span class="small" style="color:#77736e">${esc(lv.elo)}</span></span></div><p>${PL.premove ? t("play.premove", { m: `<b>${PL.premove.slice(0, 2)}→${PL.premove.slice(2, 4)}</b>` }) : PL.thinking ? t("play.thinking") : my ? (PL.pos.inCheck() ? t("play.in_check") : t("play.your_move")) : t("play.waiting")}</p>`);
+    h += coach(`<div class="head"><span class="t"><b>${t("play.vs", { bot: esc(botName()) })}</b> <span class="small muted">${esc(lv.elo)}</span></span></div><p>${PL.premove ? t("play.premove", { m: `<b>${PL.premove.slice(0, 2)}→${PL.premove.slice(2, 4)}</b>` }) : PL.thinking ? t("play.thinking") : my ? (PL.pos.inCheck() ? t("play.in_check") : t("play.your_move")) : t("play.waiting")}</p>`);
     h += liveFbHTML();
-    h += `<div class="actions"><button class="btn" data-act="takeback" ${PL.clock ? `disabled title="${t("play.takeback_off")}"` : ""}>↶ ${t("play.takeback")}</button><button class="btn" data-act="resign">⚑ ${t("play.resign")}</button></div>`;
+    h += `<div class="actions"><button class="btn" data-act="takeback" ${PL.clock ? `disabled title="${t("play.takeback_off")}"` : ""}>${li("undo")}${t("play.takeback")}</button><button class="btn" data-act="resign">${li("flag")}${t("play.resign")}</button></div>`;
   } else {
     const r = PL.result, meWon = r !== "1/2-1/2" && (r === "1-0") === PL.myWhite;
     h += coach(`<div class="head"><span class="t"><b>${t(r === "1/2-1/2" ? "res.draw" : meWon ? "res.won" : "res.lost")}</b> ${t("end." + PL.reason)}</span></div><p>${t("play.over_sub", { n: Math.ceil(PL.moves.length / 2), bot: esc(botName()) })}</p>`);
