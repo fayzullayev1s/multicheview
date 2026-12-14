@@ -64,6 +64,10 @@ def user_dir():
     else:
         return new
     busy = app_running()
+    end = time.time() + 10                         # on Linux the old version starts the new one a moment before it quits itself
+    while busy and sys.platform.startswith("linux") and time.time() < end:
+        time.sleep(0.3)
+        busy = app_running()
     if sys.platform == "darwin":
         _adopt_webkit(busy)
     if busy or not _move(old, new):

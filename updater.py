@@ -232,7 +232,8 @@ open "{bundle}"
 
 
 def _apply_appimage(new_file):
-    """Linux: swap the running .AppImage for the downloaded one (renaming over a running file is fine on Linux) and start it."""
+    """Linux: swap the running .AppImage for the downloaded one (renaming over a running file is fine on Linux) and start it once
+    this process has quit: until then the port is taken, and on another port the page's settings look lost."""
     import shutil
     target = APPIMAGE
     staged = target + ".update"
@@ -240,4 +241,5 @@ def _apply_appimage(new_file):
     os.chmod(staged, 0o755)
     os.replace(staged, target)
     env = {k: v for k, v in os.environ.items() if k not in ("APPIMAGE", "APPDIR", "ARGV0", "OWD")}
-    subprocess.Popen([target], start_new_session=True, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    script = 'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; exec "$2"'
+    subprocess.Popen(["/bin/sh", "-c", script, "sh", str(os.getpid()), target], start_new_session=True, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

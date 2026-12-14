@@ -77,6 +77,14 @@ class Legacy(unittest.TestCase):
             self.running = False
             self.assertTrue(legacy.user_dir().endswith("/MultiPawn"))
 
+    def test_linux_waits_for_the_old_version_to_quit(self):
+        def quits(_):
+            self.running = False
+        self.running = True
+        with mock.patch.object(legacy.sys, "platform", "linux"), mock.patch.object(legacy.time, "sleep", quits):
+            self.put("share", "multichess", "data", "a")
+            self.assertTrue(legacy.user_dir().endswith("/multipawn") and self.has("share", "multipawn", "data", "a"))
+
     def test_locked_folder_stays_in_use(self):
         with mock.patch.object(legacy.sys, "platform", "linux"), mock.patch.object(legacy.os, "rename", side_effect=PermissionError):
             self.put("share", "multichess", "data", "a")
