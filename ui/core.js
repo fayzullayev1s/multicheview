@@ -190,6 +190,9 @@ function setUiTheme(v) {
   if (was !== Settings.darkMode && document.startViewTransition && !document.hidden) document.startViewTransition(draw); else draw();      // the colours melt into each other
 }
 darkScheme.addEventListener("change", () => { if (Settings.uiTheme === "system") setUiTheme("system"); });
+// the Windows app colours its title bar like the page (app.py); after a change of the system theme once more, as pywebview resets it
+function windowLook() { const api = window.pywebview && window.pywebview.api; if (api && api.look) api.look(Settings.darkMode !== false); }
+window.addEventListener("pywebviewready", windowLook); darkScheme.addEventListener("change", () => setTimeout(windowLook, 400));
 function applySettings() {
   const look = [Settings.theme, JSON.stringify(Settings.customBoards), Settings.pieces, Settings.bg, Settings.bgVer].join("|");
   if (lastLook && lastLook !== look) {
@@ -215,6 +218,7 @@ function applySettings() {
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key.startsWith("custom:") ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
   document.body.classList.toggle("light", Settings.darkMode === false);
+  windowLook();
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
   document.body.style.setProperty("--ui-blur", (Settings.uiBlur ?? 6) + "px");
   store.set("settings", Settings);

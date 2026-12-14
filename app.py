@@ -72,7 +72,7 @@ def wait_for_browser_page(silence=600, first=120):
 
 class Page:
     """What the page may ask of its window (window.pywebview.api)."""
-    _window = _press = None                      # the underscore keeps pywebview from offering them to the page
+    _window = _press = _hwnd = None              # the underscore keeps pywebview from offering them to the page
 
     def drag(self):
         """The Mac window has no title bar: the page's empty top strip moves it, like a title bar would."""
@@ -96,6 +96,36 @@ class Page:
     def zoom(self):
         from PyObjCTools import AppHelper
         AppHelper.callAfter(lambda: self._window.native.performZoom_(None))
+
+    def look(self, dark):
+        """Windows: the title bar takes the page's own colour, whatever theme Windows has (the colour itself needs Windows 11)."""
+        if not self._hwnd:
+            return
+        import ctypes
+        back, text = (0x19191B, 0xF4F4F5) if dark else (0xECECEE, 0x141416)            # --bg-2 and --text of ui/styles.css
+        for key, value in ((20, int(bool(dark))), (35, swap_rgb(back)), (36, swap_rgb(text))):       # dark mode, caption colour, text colour
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(self._hwnd), key, ctypes.byref(ctypes.c_int(value)), 4)
+
+
+def swap_rgb(c):
+    """0xRRGGBB -> the 0xBBGGRR that Windows wants."""
+    return (c & 0xFF) << 16 | c & 0xFF00 | c >> 16
+
+
+def fit_to_screen(window, page):
+    """Windows: the window opens no larger than the free part of the screen, or its bottom would be under the taskbar (runs on
+    the main thread, before the window shows). It is centred here too: Windows itself puts a window made this way anywhere."""
+    from System.Drawing import Point, Size
+    from System.Windows.Forms import FormStartPosition, Screen
+    form = window.native
+    area, gap = Screen.FromControl(form).WorkingArea, 24
+    size = Size(min(form.Width, area.Width - gap), min(form.Height, area.Height - gap))
+    form.MinimumSize = Size(min(form.MinimumSize.Width, size.Width), min(form.MinimumSize.Height, size.Height))
+    form.Size = size
+    form.StartPosition = FormStartPosition.Manual
+    form.Location = Point(area.X + (area.Width - size.Width) // 2, area.Y + (area.Height - size.Height) // 2)
+    page._hwnd = form.Handle.ToInt64()
+    page.look(True)                                                   # until the page says which theme it has
 
 
 def blend_title_bar(window):
@@ -141,13 +171,15 @@ def main():
     url = f"http://127.0.0.1:{port}/"
     try:
         import webview
-        mac, page = sys.platform == "darwin", Page()
+        mac, win, page = sys.platform == "darwin", sys.platform == "win32", Page()
         window = webview.create_window("MultiP-awn", url + ("?win=mac" if mac else ""), width=1360, height=880, min_size=(960, 640),
-                                       background_color="#0c0c0d", js_api=page if mac else None)
+                                       background_color="#0c0c0d", js_api=page if mac or win else None)
         if mac:
             page._window = window
             page._watch()
             window.events.before_show += lambda: blend_title_bar(window)
+        elif win:
+            window.events.before_show += lambda: fit_to_screen(window, page)
         webview.start(private_mode=False, storage_path=os.path.join(trainer.APPDIR, "webview"))      # keep the page's settings between runs
     except Exception as e:                       # no web view runtime on this machine: use the browser
         print("Native window unavailable (%s); opening the browser instead." % e, file=sys.stderr)
