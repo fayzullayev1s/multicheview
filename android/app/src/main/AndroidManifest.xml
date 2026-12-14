@@ -8,7 +8,7 @@
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="MultiP-awn"
+        android:label="MultiPawn"
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.MultiPawn">

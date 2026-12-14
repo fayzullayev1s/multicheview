@@ -1,5 +1,5 @@
-; Inno Setup script (Windows installer). Build:  ISCC installer.iss   (needs dist\MultiP-awn\ from build_app.py)
-#define AppName "MultiP-awn"
+; Inno Setup script (Windows installer). Build:  ISCC installer.iss   (needs dist\MultiPawn\ from build_app.py)
+#define AppName "MultiPawn"
 #ifndef AppVersion
   #define AppVersion "0.2.0"
 #endif   ; build_windows.ps1 passes the real one from version.py: ISCC /DAppVersion=x.y.z installer.iss
@@ -7,40 +7,45 @@
 AppId={{6D7C5D0E-5C1B-4B0A-9E55-4E7C6A4D11C2}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=MultiP-awn
-; the folder and the Start menu group must not keep the app's first name: see InstallDir at the end
+AppPublisher=MultiPawn
+; the folder and the Start menu group must not keep one of the app's earlier names: see InstallDir at the end
 DefaultDirName={code:InstallDir}
 UsePreviousAppDir=no
 UsePreviousGroup=no
-DefaultGroupName=MultiP-awn
+DefaultGroupName=MultiPawn
 DisableProgramGroupPage=yes
 OutputDir=dist
-OutputBaseFilename=MultiP-awn-Setup-{#AppVersion}
+OutputBaseFilename=MultiPawn-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-UninstallDisplayIcon={app}\MultiP-awn.exe
+UninstallDisplayIcon={app}\MultiPawn.exe
 [Files]
-Source: "dist\MultiP-awn\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\MultiPawn\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\MultiP-awn"; Filename: "{app}\MultiP-awn.exe"
-Name: "{autodesktop}\MultiP-awn"; Filename: "{app}\MultiP-awn.exe"; Tasks: desktopicon
+Name: "{group}\MultiPawn"; Filename: "{app}\MultiPawn.exe"
+Name: "{autodesktop}\MultiPawn"; Filename: "{app}\MultiPawn.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Run]
-Filename: "{app}\MultiP-awn.exe"; Description: "Start MultiP-awn"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MultiPawn.exe"; Description: "Start MultiPawn"; Flags: nowait postinstall skipifsilent
 ; an in-app update runs this installer with /RELAUNCH=1 and expects the app to come back
-Filename: "{app}\MultiP-awn.exe"; Flags: nowait; Check: Relaunch
+Filename: "{app}\MultiPawn.exe"; Flags: nowait; Check: Relaunch
 [Code]
-{ Up to 0.2.0 the app was called Multichess. Same AppId, so this installer updates those installs: it puts the app in a folder
-  with the new name and removes the old program files and shortcuts. The user's data moves when the app starts (legacy.py). }
+{ The app was called Multichess up to 0.2.0, then MultiP-awn for its first builds after that. Same AppId, so this installer
+  updates those installs: it puts the app in a folder with the new name and removes the old program files and shortcuts.
+  The user's data moves when the app starts (legacy.py). }
 const
-  OldName = 'Multichess';
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6D7C5D0E-5C1B-4B0A-9E55-4E7C6A4D11C2}_is1';
 var
   PrevDir: String;
+
+function OldName(I: Integer): String;
+begin
+  if I = 0 then Result := 'Multichess' else Result := 'MultiP-awn';
+end;
 
 function Relaunch: Boolean;
 begin
@@ -57,32 +62,36 @@ end;
 
 { the folder of the last install (a custom one stays), with the app's own folder name brought up to date }
 function InstallDir(Param: String): String;
+var
+  I: Integer;
 begin
+  Result := PrevDir;
   if PrevDir = '' then
-    Result := ExpandConstant('{autopf}\{#AppName}')
-  else if CompareText(ExtractFileName(PrevDir), OldName) = 0 then
-    Result := ExtractFilePath(PrevDir) + '{#AppName}'
-  else
-    Result := PrevDir;
+    Result := ExpandConstant('{autopf}\{#AppName}');
+  for I := 0 to 1 do
+    if (PrevDir <> '') and (CompareText(ExtractFileName(PrevDir), OldName(I)) = 0) then
+      Result := ExtractFilePath(PrevDir) + '{#AppName}';
 end;
 
-function OldExe: String;
+{ the program of the last install if it still had that old name, or '' }
+function OldExe(I: Integer): String;
 begin
   Result := '';
-  if PrevDir <> '' then
-    Result := PrevDir + '\' + OldName + '.exe';
+  if (PrevDir <> '') and FileExists(PrevDir + '\' + OldName(I) + '.exe') then
+    Result := PrevDir + '\' + OldName(I) + '.exe';
 end;
 
 procedure RegisterExtraCloseApplicationsResources;
+var
+  I: Integer;
 begin
-  if (OldExe <> '') and FileExists(OldExe) then
-    RegisterExtraCloseApplicationsResource(False, OldExe);
+  for I := 0 to 1 do
+    if OldExe(I) <> '' then
+      RegisterExtraCloseApplicationsResource(False, OldExe(I));
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+procedure RemoveOld(I: Integer);
 begin
-  if (CurStep <> ssPostInstall) or (OldExe = '') or not FileExists(OldExe) then
-    exit;
   if CompareText(PrevDir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
   begin
     { only what the old installer put there; the folder goes only if nothing else is in it }
@@ -91,8 +100,18 @@ begin
     DeleteFile(PrevDir + '\unins000.dat');
     DeleteFile(PrevDir + '\unins000.msg');
   end;
-  DeleteFile(OldExe);
+  DeleteFile(OldExe(I));
   RemoveDir(PrevDir);
-  DelTree(ExpandConstant('{autoprograms}\') + OldName, True, True, True);
-  DeleteFile(ExpandConstant('{autodesktop}\') + OldName + '.lnk');
+  DelTree(ExpandConstant('{autoprograms}\') + OldName(I), True, True, True);
+  DeleteFile(ExpandConstant('{autodesktop}\') + OldName(I) + '.lnk');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  I: Integer;
+begin
+  if CurStep = ssPostInstall then
+    for I := 0 to 1 do
+      if OldExe(I) <> '' then
+        RemoveOld(I);
 end;

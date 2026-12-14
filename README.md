@@ -1,4 +1,4 @@
-# MultiP-awn
+# MultiPawn
 
 A private chess game-review trainer that runs entirely on your own computer.
 
@@ -17,8 +17,8 @@ Download the installer from the **Releases** page:
 
 | Platform | File |
 |---|---|
-| macOS | `MultiP-awn-<version>.dmg` — drag *MultiP-awn* to *Applications* |
-| Windows | `MultiP-awn-Setup-<version>.exe` |
+| macOS | `MultiPawn-<version>.dmg` — drag *MultiPawn* to *Applications* |
+| Windows | `MultiPawn-Setup-<version>.exe` |
 
 Stockfish is bundled, there is nothing else to install. The builds are not code-signed yet, so macOS asks you to
 right-click → *Open* the first time, and Windows SmartScreen shows "More info → Run anyway".
@@ -40,12 +40,12 @@ Optional downloads (`fetch_assets.sh`): extra piece sets and the full Lichess op
 
 ```bash
 pip install -r requirements-build.txt
-python build_app.py --engine /path/to/stockfish          # dist/MultiP-awn.app  or  dist/MultiP-awn/
-./make_dmg.sh                                            # macOS  -> dist/MultiP-awn-<version>.dmg
-# Windows: ISCC installer.iss                            #        -> dist/MultiP-awn-Setup-<version>.exe
+python build_app.py --engine /path/to/stockfish          # dist/MultiPawn.app  or  dist/MultiPawn/
+./make_dmg.sh                                            # macOS  -> dist/MultiPawn-<version>.dmg
+# Windows: ISCC installer.iss                            #        -> dist/MultiPawn-Setup-<version>.exe
 ```
 
 ## Licence
 
-MultiP-awn is released under the **GNU GPL v3** (see `LICENSE`) because it ships Stockfish and python-chess, both GPL-3.0.
+MultiPawn is released under the **GNU GPL v3** (see `LICENSE`) because it ships Stockfish and python-chess, both GPL-3.0.
 Third-party material and its licences are listed in `THIRD_PARTY.md`.

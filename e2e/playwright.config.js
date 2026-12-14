@@ -1,4 +1,4 @@
-// End-to-end tests for MultiP-awn: the real page and the real trainer.py, with the fake engine and a copy of e2e/fixture/userdata.
+// End-to-end tests for MultiPawn: the real page and the real trainer.py, with the fake engine and a copy of e2e/fixture/userdata.
 // Two layouts: "desktop" (the page as the Mac/Windows app shows it) and "phone" (the Android layout, built with --phone-ui).
 //   cd e2e && npm test            all tests, headless
 //   npx playwright test --ui      watch them run

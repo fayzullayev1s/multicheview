@@ -87,9 +87,9 @@ class MainActivity : Activity() {
     private fun showUpdateWebView() {
         val lang = Locale.getDefault().language
         val (text, button) = when (lang) {
-            "uz" -> "MultiP-awn ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
-            "ru" -> "Для работы MultiP-awn нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
-            else -> "MultiP-awn needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
+            "uz" -> "MultiPawn ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
+            "ru" -> "Для работы MultiPawn нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
+            else -> "MultiPawn needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
         }
         val pad = (24 * resources.displayMetrics.density).toInt()
         val box = LinearLayout(this).apply {

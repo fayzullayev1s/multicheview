@@ -1,9 +1,10 @@
-"""The app's first name, "Multichess" (up to version 0.2.0). Kept in this one place (and in installer.iss, which clears the
-old Windows install): without it, the reviews and settings made by those versions would seem to be gone after an update.
+"""The app's earlier names: "Multichess" (up to version 0.2.0) and "MultiP-awn" (the first builds after it). Kept in this one
+place (and in installer.iss, which clears the old Windows install): without them, the reviews and settings made by those
+versions would seem to be gone after an update.
 
 On the first start under the new name the old data folder is moved, with everything in it. On a Mac the page's own storage
 (settings, favourites, solved puzzles) lives in a WebKit folder named after the bundle id, so that one moves too, and an app
-that was updated in place is renamed from Multichess.app.
+that was updated in place is renamed from its old name, such as Multichess.app.
 """
 import os
 import shutil
@@ -12,8 +13,9 @@ import sys
 import time
 import urllib.request
 
-NAME, SLUG, MAC_ID = "Multichess", "multichess", "app.multichess.desktop"
-NEW_NAME, NEW_SLUG, NEW_MAC_ID = "MultiP-awn", "multip-awn", "com.multipawn.desktop"
+NAME, SLUG, MAC_ID = "MultiPawn", "multipawn", "com.multipawn.desktop"
+OLD = (("MultiP-awn", "multip-awn"), ("Multichess", "multichess"))        # the latest first: its data is the most recent
+OLD_MAC_ID = "app.multichess.desktop"                                     # MultiP-awn already had today's id
 RENAMED_FLAG = "--renamed"
 
 
@@ -50,10 +52,16 @@ def _move(old, new, wait=8.0):
 
 def user_dir():
     """The app's data folder, taking over the old one when there is one. While that cannot be moved it is still the one to use."""
-    old, new = data_dir(NAME, SLUG), data_dir(NEW_NAME, NEW_SLUG)
+    new = data_dir(NAME, SLUG)
     if os.path.isdir(new) and not os.listdir(new):
         os.rmdir(new)
-    if not os.path.isdir(old) or os.path.exists(new):
+    if os.path.exists(new):
+        return new
+    for name, slug in OLD:
+        old = data_dir(name, slug)
+        if os.path.isdir(old) and os.listdir(old):
+            break
+    else:
         return new
     busy = app_running()
     if sys.platform == "darwin":
@@ -61,14 +69,14 @@ def user_dir():
     if busy or not _move(old, new):
         return old
     for ext in (".log", ".log.old"):
-        if os.path.exists(os.path.join(new, SLUG + ext)):
-            os.replace(os.path.join(new, SLUG + ext), os.path.join(new, NEW_SLUG + ext))
+        if os.path.exists(os.path.join(new, slug + ext)):
+            os.replace(os.path.join(new, slug + ext), os.path.join(new, SLUG + ext))
     return new
 
 
 def _adopt_webkit(busy):
     root = os.path.expanduser("~/Library/WebKit/")
-    old, new = root + MAC_ID, root + NEW_MAC_ID
+    old, new = root + OLD_MAC_ID, root + MAC_ID
     if not os.path.isdir(old) or os.path.exists(new):
         return
     if busy or not _move(old, new):
@@ -80,11 +88,11 @@ def _adopt_webkit(busy):
 
 
 def rename_mac_app(bundle):
-    """An old version updates itself in place, so the new app starts out as Multichess.app. Rename it and start it again
+    """An old version updates itself in place, so the new app starts out under the old file name. Rename it and start it again
     (a small helper does it once this process has quit). True = quit now."""
-    if not bundle or os.path.basename(bundle) != NAME + ".app" or RENAMED_FLAG in sys.argv:
+    if not bundle or os.path.basename(bundle) not in [name + ".app" for name, _ in OLD] or RENAMED_FLAG in sys.argv:
         return False
-    target = os.path.join(os.path.dirname(bundle), NEW_NAME + ".app")
+    target = os.path.join(os.path.dirname(bundle), NAME + ".app")
     if os.path.exists(target) or not os.access(os.path.dirname(bundle), os.W_OK):
         return False
     script = 'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; mv "$2" "$3" && exec open "$3"; exec open "$2" --args ' + RENAMED_FLAG

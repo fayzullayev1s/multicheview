@@ -1,4 +1,4 @@
-// ================================================================== motion (the same as in MultiP-lace)
+// ================================================================== motion (the same as in MultiPlace)
 // Things move the way you went: a page lower in the rail comes up from below, a section to the right comes in from the
 // right, a game opens from its row. What leaves fades quickly, what arrives settles in. Nothing here runs when the system
 // asks for less motion.

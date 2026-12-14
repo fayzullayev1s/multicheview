@@ -49,7 +49,7 @@ FULL = {
 
 T = {
     "en": dict(
-        lang="en", ver="Guide for MultiP-awn 0.1.5",
+        lang="en", ver="Guide for MultiPawn 0.1.5",
         title="Make your own<br>piece set", sub="A short step-by-step guide. No coding, no extra tools: twelve pictures and a minute in Settings.",
         glance="The whole thing in 30 seconds",
         cards=[("12", "images", "Six white and six black pieces: king, queen, rook, bishop, knight, pawn."),
@@ -60,7 +60,7 @@ T = {
         steps=[("Prepare the twelve pieces", "Draw them in any vector or image editor (Inkscape, Figma, Illustrator, Affinity, Photopea …), or start from artwork you are allowed to use. Export every piece as its own square image with a transparent background."),
                ("Name the files exactly", "First letter <b>w</b> (white) or <b>b</b> (black), second letter the piece: <b>K Q R B N P</b>. So <b>wK.svg</b> is the white king and <b>bN.svg</b> is the black knight."),
                ("Keep them together", "Put all twelve in one folder: all <b>.svg</b> or all <b>.png</b>. A mix of the two is not accepted."),
-               ("Add the set in MultiP-awn", "Open <b>Settings → Board &amp; Pieces → Piece set</b>, press <b>Add your own</b> and select all twelve files at once (<b>⌘A</b> on Mac, <b>Ctrl+A</b> on Windows and Linux)."),
+               ("Add the set in MultiPawn", "Open <b>Settings → Board &amp; Pieces → Piece set</b>, press <b>Add your own</b> and select all twelve files at once (<b>⌘A</b> on Mac, <b>Ctrl+A</b> on Windows and Linux)."),
                ("Name it and save", "Type a name (letters, numbers and dashes, up to 24 characters) and press <b>Save</b>. The board switches to your set right away. To delete it later, select it in Settings and press <b>Remove</b>.")],
         mock_row="Piece set", mock_add="Add your own", mock_you="your set",
         names_h="The twelve file names",
@@ -80,11 +80,11 @@ T = {
                  ("Blurry or tiny pieces", "PNG too small, or the picture is not square or has a big empty margin. Use SVG, or a 512 px square with a small margin.")],
         share_h="Sharing your set",
         share="Zip the twelve files and send them to a friend. They follow steps 4 and 5 and get exactly your set.",
-        rights="Only use artwork you made yourself or have the right to use. MultiP-awn is free and non-commercial.",
+        rights="Only use artwork you made yourself or have the right to use. MultiPawn is free and non-commercial.",
         page="Page",
     ),
     "uz": dict(
-        lang="uz", ver="MultiP-awn 0.1.5 uchun qo‘llanma",
+        lang="uz", ver="MultiPawn 0.1.5 uchun qo‘llanma",
         title="O‘zingizning<br>dona to‘plamingiz", sub="Qisqa, bosqichma-bosqich qo‘llanma. Dasturlash ham, qo‘shimcha dastur ham kerak emas: o‘n ikkita rasm va Sozlamalarda bir daqiqa.",
         glance="30 soniyada hammasi",
         cards=[("12", "ta rasm", "Oltita oq va oltita qora dona: shoh, farzin, ruh, fil, ot, piyoda."),
@@ -95,7 +95,7 @@ T = {
         steps=[("O‘n ikkita donani tayyorlang", "Ularni istalgan vektor yoki rasm muharririda chizing (Inkscape, Figma, Illustrator, Affinity, Photopea …) yoki foydalanishga haqqingiz bo‘lgan rasmdan boshlang. Har bir donani alohida, fonsiz kvadrat rasm qilib eksport qiling."),
                ("Fayllarni aniq nomlang", "Birinchi harf <b>w</b> (oq) yoki <b>b</b> (qora), ikkinchi harf dona: <b>K Q R B N P</b>. Ya’ni <b>wK.svg</b> — oq shoh, <b>bN.svg</b> — qora ot."),
                ("Hammasini bir joyga qo‘ying", "O‘n ikkalasini bitta papkaga joylang: hammasi <b>.svg</b> yoki hammasi <b>.png</b>. Aralash formatni dastur qabul qilmaydi."),
-               ("To‘plamni MultiP-awn’ga qo‘shing", "<b>Sozlamalar → Taxta va donalar → Dona to‘plami</b> bo‘limini oching, <b>O‘zingiznikini qo‘shish</b> tugmasini bosing va o‘n ikkala faylni birdan tanlang (Mac’da <b>⌘A</b>, Windows va Linux’da <b>Ctrl+A</b>)."),
+               ("To‘plamni MultiPawn’ga qo‘shing", "<b>Sozlamalar → Taxta va donalar → Dona to‘plami</b> bo‘limini oching, <b>O‘zingiznikini qo‘shish</b> tugmasini bosing va o‘n ikkala faylni birdan tanlang (Mac’da <b>⌘A</b>, Windows va Linux’da <b>Ctrl+A</b>)."),
                ("Nom bering va saqlang", "Nom yozing (harf, raqam va chiziqcha, 24 belgigacha) va <b>Saqlash</b> ni bosing. Taxta darhol sizning to‘plamingizga o‘tadi. Keyin o‘chirmoqchi bo‘lsangiz, Sozlamalarda uni tanlab <b>O‘chirish</b> ni bosing.")],
         mock_row="Dona to‘plami", mock_add="O‘zingiznikini qo‘shish", mock_you="sizning to‘plam",
         names_h="O‘n ikkita fayl nomi",
@@ -115,11 +115,11 @@ T = {
                  ("Xira yoki mayda donalar", "PNG juda kichik, yoki rasm kvadrat emas / chekkasi katta. SVG ishlating yoki chekkasi kichik 512 px kvadrat qiling.")],
         share_h="To‘plamni ulashish",
         share="O‘n ikkala faylni zip qilib do‘stingizga yuboring. U 4- va 5-bosqichni bajaradi va aynan sizning to‘plamingizni oladi.",
-        rights="Faqat o‘zingiz chizgan yoki foydalanishga haqqingiz bo‘lgan rasmlardan foydalaning. MultiP-awn bepul va notijorat.",
+        rights="Faqat o‘zingiz chizgan yoki foydalanishga haqqingiz bo‘lgan rasmlardan foydalaning. MultiPawn bepul va notijorat.",
         page="Sahifa",
     ),
     "ru": dict(
-        lang="ru", ver="Руководство для MultiP-awn 0.1.5",
+        lang="ru", ver="Руководство для MultiPawn 0.1.5",
         title="Свой набор<br>фигур", sub="Короткая инструкция по шагам. Без программирования и лишних программ: двенадцать картинок и минута в настройках.",
         glance="Всё за 30 секунд",
         cards=[("12", "картинок", "Шесть белых и шесть чёрных фигур: король, ферзь, ладья, слон, конь, пешка."),
@@ -130,7 +130,7 @@ T = {
         steps=[("Подготовьте двенадцать фигур", "Нарисуйте их в любом векторном или графическом редакторе (Inkscape, Figma, Illustrator, Affinity, Photopea …) или возьмите рисунки, которые вам разрешено использовать. Экспортируйте каждую фигуру отдельным квадратным изображением с прозрачным фоном."),
                ("Назовите файлы точно", "Первая буква <b>w</b> (белая) или <b>b</b> (чёрная), вторая — фигура: <b>K Q R B N P</b>. То есть <b>wK.svg</b> — белый король, <b>bN.svg</b> — чёрный конь."),
                ("Соберите вместе", "Положите все двенадцать в одну папку: все <b>.svg</b> или все <b>.png</b>. Смесь форматов не принимается."),
-               ("Добавьте набор в MultiP-awn", "Откройте <b>Настройки → Доска и фигуры → Набор фигур</b>, нажмите <b>Добавить свой</b> и выберите сразу все двенадцать файлов (<b>⌘A</b> на Mac, <b>Ctrl+A</b> на Windows и Linux)."),
+               ("Добавьте набор в MultiPawn", "Откройте <b>Настройки → Доска и фигуры → Набор фигур</b>, нажмите <b>Добавить свой</b> и выберите сразу все двенадцать файлов (<b>⌘A</b> на Mac, <b>Ctrl+A</b> на Windows и Linux)."),
                ("Назовите и сохраните", "Введите имя (буквы, цифры и дефисы, до 24 символов) и нажмите <b>Сохранить</b>. Доска сразу переключится на ваш набор. Чтобы удалить его позже, выберите набор в настройках и нажмите <b>Удалить</b>.")],
         mock_row="Набор фигур", mock_add="Добавить свой", mock_you="ваш набор",
         names_h="Двенадцать имён файлов",
@@ -150,7 +150,7 @@ T = {
                  ("Размытые или мелкие фигуры", "PNG слишком маленький, либо картинка не квадратная или с большими пустыми полями. Используйте SVG или квадрат 512 px с небольшим отступом.")],
         share_h="Как поделиться набором",
         share="Заархивируйте двенадцать файлов и отправьте другу. Он выполнит шаги 4 и 5 и получит ваш набор.",
-        rights="Используйте только рисунки, которые вы сделали сами или имеете право использовать. MultiP-awn бесплатен и некоммерческий.",
+        rights="Используйте только рисунки, которые вы сделали сами или имеете право использовать. MultiPawn бесплатен и некоммерческий.",
         page="Стр.",
     ),
 }
@@ -232,13 +232,13 @@ svg.pc.b { --f:#4b4743; --s:#141312; --e:#f6f3ec; fill: var(--f); stroke: var(--
 
 
 def page(t, n, body):
-    return '<section class="page">%s<div class="foot"><span>MultiP-awn · %s</span><span>%s %d</span></div></section>' % (body, t["ver"], t["page"], n)
+    return '<section class="page">%s<div class="foot"><span>MultiPawn · %s</span><span>%s %d</span></div></section>' % (body, t["ver"], t["page"], n)
 
 
 def build(lang):
     t = T[lang]
     full = FULL[lang]
-    cover = '<section class="page cover"><div><div class="brand"><img src="data:image/png;base64,%s" alt="">MultiP-awn</div></div>' % ICON
+    cover = '<section class="page cover"><div><div class="brand"><img src="data:image/png;base64,%s" alt="">MultiPawn</div></div>' % ICON
     cover += '<div><div class="eyebrow">%s</div><h1>%s</h1><p class="sub">%s</p><span class="tag">SVG · PNG · 12</span></div>' % (t["ver"], t["title"], t["sub"])
     cover += '<div>%s</div></section>' % board_strip()
 
@@ -270,7 +270,7 @@ def build(lang):
             '<div class="share"><div class="card"><h3>%s</h3><p class="muted" style="margin-top:1mm">%s</p></div></div><p class="rights">%s</p>') % (
         t["trouble_h"], tr, t["share_h"], t["share"], t["rights"])
 
-    html = '<!doctype html><html lang="%s"><head><meta charset="utf-8"><title>MultiP-awn</title><style>%s</style></head><body>' % (lang, CSS)
+    html = '<!doctype html><html lang="%s"><head><meta charset="utf-8"><title>MultiPawn</title><style>%s</style></head><body>' % (lang, CSS)
     html += '<svg width="0" height="0" style="position:absolute"><defs>%s</defs></svg>' % SYMBOLS
     html += cover + page(t, 2, glance) + page(t, 3, stepsp) + page(t, 4, fmt) + page(t, 5, last) + "</body></html>"
     return html
@@ -281,7 +281,7 @@ def main(langs):
     for lang in langs:
         h = os.path.join(HERE, "guide-%s.html" % lang)
         open(h, "w", encoding="utf-8").write(build(lang))
-        pdf = os.path.join(OUT, "MultiP-awn-Piece-Set-Guide-%s.pdf" % lang.upper())
+        pdf = os.path.join(OUT, "MultiPawn-Piece-Set-Guide-%s.pdf" % lang.upper())
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--user-data-dir=" + os.path.join(scratch, lang), "--no-pdf-header-footer",
                         "--run-all-compositor-stages-before-draw", "--print-to-pdf=" + pdf, "file://" + h], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
         print("wrote", pdf, os.path.getsize(pdf) // 1024, "KB")

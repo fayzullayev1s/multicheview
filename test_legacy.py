@@ -1,5 +1,6 @@
-"""Taking over the data of the app's first name (legacy.py).   usage: build_app/venv/bin/python test_legacy.py"""
+"""Taking over the data of the app's earlier names (legacy.py).   usage: build_app/venv/bin/python test_legacy.py"""
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -27,22 +28,44 @@ class Legacy(unittest.TestCase):
         return os.path.exists(os.path.join(self.home, *rel))
 
     def test_moves_everything_on_each_system(self):
-        for platform, base, old, new in (("darwin", "Library/Application Support", "Multichess", "MultiP-awn"),
-                                         ("win32", "Roaming", "Multichess", "MultiP-awn"), ("linux", "share", "multichess", "multip-awn")):
-            with self.subTest(platform), mock.patch.object(legacy.sys, "platform", platform):
-                self.put(base, old, "data", "config.json")
-                self.put(base, old, "multichess.log")
-                self.assertEqual(legacy.user_dir(), os.path.join(self.home, base, new))
-                self.assertTrue(self.has(base, new, "data", "config.json") and self.has(base, new, "multip-awn.log"))
-                self.assertFalse(self.has(base, old))
+        for name, slug in (("Multichess", "multichess"), ("MultiP-awn", "multip-awn")):
+            for platform, base, old, new in (("darwin", "Library/Application Support", name, "MultiPawn"),
+                                             ("win32", "Roaming", name, "MultiPawn"), ("linux", "share", slug, "multipawn")):
+                with self.subTest(platform, old=old), mock.patch.object(legacy.sys, "platform", platform):
+                    self.put(base, old, "data", "config.json")
+                    self.put(base, old, slug + ".log")
+                    self.assertEqual(legacy.user_dir(), os.path.join(self.home, base, new))
+                    self.assertTrue(self.has(base, new, "data", "config.json") and self.has(base, new, "multipawn.log"))
+                    self.assertFalse(self.has(base, old))
+                    shutil.rmtree(os.path.join(self.home, base, new))
+
+    def test_both_old_names_the_latest_wins(self):
+        with mock.patch.object(legacy.sys, "platform", "win32"):
+            self.put("Roaming", "Multichess", "data", "first")
+            self.put("Roaming", "MultiP-awn", "data", "second")
+            legacy.user_dir()
+            self.assertTrue(self.has("Roaming", "MultiPawn", "data", "second") and self.has("Roaming", "Multichess", "data", "first"))
+
+    def test_empty_old_folder_is_passed_over(self):
+        with mock.patch.object(legacy.sys, "platform", "linux"):
+            os.makedirs(os.path.join(self.home, "share", "multip-awn"))
+            self.put("share", "multichess", "data", "a")
+            legacy.user_dir()
+            self.assertTrue(self.has("share", "multipawn", "data", "a"))
+
+    def test_mac_app_updated_in_place_is_renamed(self):
+        with mock.patch.object(legacy.subprocess, "Popen") as start:
+            for name, renamed in (("Multichess", True), ("MultiP-awn", True), ("MultiPawn", False)):
+                self.assertEqual(legacy.rename_mac_app(os.path.join(self.home, name + ".app")), renamed)
+            self.assertTrue(all(c.args[0][-1].endswith("/MultiPawn.app") for c in start.call_args_list))
 
     def test_first_install_and_existing_new_data(self):
         with mock.patch.object(legacy.sys, "platform", "win32"):
-            self.assertTrue(legacy.user_dir().endswith("MultiP-awn"))
-            self.put("Roaming", "MultiP-awn", "data", "new")
+            self.assertTrue(legacy.user_dir().endswith("MultiPawn"))
+            self.put("Roaming", "MultiPawn", "data", "new")
             self.put("Roaming", "Multichess", "data", "old")
             legacy.user_dir()
-            self.assertTrue(self.has("Roaming", "MultiP-awn", "data", "new") and self.has("Roaming", "Multichess", "data", "old"))
+            self.assertTrue(self.has("Roaming", "MultiPawn", "data", "new") and self.has("Roaming", "Multichess", "data", "old"))
 
     def test_open_old_app_keeps_its_folder_until_next_start(self):
         with mock.patch.object(legacy.sys, "platform", "darwin"):
@@ -52,7 +75,7 @@ class Legacy(unittest.TestCase):
             self.assertTrue(legacy.user_dir().endswith("/Multichess"))
             self.assertTrue(self.has("Library/WebKit/app.multichess.desktop/b") and self.has("Library/WebKit/com.multipawn.desktop/b"))
             self.running = False
-            self.assertTrue(legacy.user_dir().endswith("/MultiP-awn"))
+            self.assertTrue(legacy.user_dir().endswith("/MultiPawn"))
 
     def test_locked_folder_stays_in_use(self):
         with mock.patch.object(legacy.sys, "platform", "linux"), mock.patch.object(legacy.os, "rename", side_effect=PermissionError):

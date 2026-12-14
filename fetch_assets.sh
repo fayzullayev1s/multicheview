@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-time download of open-licensed chess data used by MultiP-awn:
+# One-time download of open-licensed chess data used by MultiPawn:
 #  - opening book (Lichess chess-openings, CC0)   -> openings/*.tsv
 #  - extra piece sets (from the Lichess "lila" repo; each set has its own free licence, see pieces/COPYING.md)
 cd "$(dirname "$0")" || exit 1

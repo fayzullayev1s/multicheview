@@ -1,4 +1,4 @@
-/* MultiP-awn. Grey, black and white, the same values as MultiP-lace and MultiP-latform. Colour appears only where it
+/* MultiPawn. Grey, black and white, the same values as MultiPlace and MultiPlatform. Colour appears only where it
    carries a fact: green = good / done, red = mistake / delete, amber = careful, and the move classes. The board, the
    pieces and your photos bring their own colour, and the window stays quiet around them. */
 :root { color-scheme: dark; }

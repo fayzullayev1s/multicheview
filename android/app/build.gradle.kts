@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// The release key stays on this Mac (android/keystore.properties + multip-awn-release.keystore, both outside git).
+// The release key stays on this Mac (android/keystore.properties + multipawn-release.keystore, both outside git).
 // Every later APK must be signed with the same key, or the phone refuses it as an update.
 val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
