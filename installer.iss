@@ -22,6 +22,9 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 UninstallDisplayIcon={app}\MultiPawn.exe
+; Windows' Restart Manager must find nothing to close: it gives up, and cancels a silent update, when the old app is just
+; quitting or when a Windows service has its files open (XtaCache on ARM). PrepareToInstall below closes the app instead.
+CloseApplicationsFilter=*.restart-manager-off
 [Files]
 Source: "dist\MultiPawn\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
@@ -81,13 +84,63 @@ begin
     Result := PrevDir + '\' + OldName(I) + '.exe';
 end;
 
-procedure RegisterExtraCloseApplicationsResources;
+{ how many programs run from the app's folder (the app, its engine), under any of its names; Kill ends them }
+function Running(Kill: Boolean): Integer;
+var
+  Wmi, List, Proc: Variant;
+  I: Integer;
+  Path: String;
+begin
+  Result := 0;
+  try
+    Wmi := CreateOleObject('WbemScripting.SWbemLocator');
+    Wmi := Wmi.ConnectServer('.', 'root\CIMV2', '', '');
+    List := Wmi.ExecQuery('SELECT * FROM Win32_Process WHERE Name = "{#AppName}.exe" OR Name = "' + OldName(0) + '.exe" OR Name = "' +
+      OldName(1) + '.exe" OR Name = "stockfish.exe"');
+    for I := 0 to List.Count - 1 do
+    begin
+      Proc := List.ItemIndex(I);
+      if not VarIsNull(Proc.ExecutablePath) then
+      begin
+        Path := Proc.ExecutablePath;
+        Path := Lowercase(Path);
+        if (Pos(Lowercase(AddBackslash(ExpandConstant('{app}'))), Path) = 1) or
+           ((PrevDir <> '') and (Pos(Lowercase(AddBackslash(PrevDir)), Path) = 1)) then
+        begin
+          Result := Result + 1;
+          if Kill then
+            Proc.Terminate(1);
+        end;
+      end;
+    end;
+  except
+    Log('could not list the running programs: ' + GetExceptionMessage);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   I: Integer;
 begin
-  for I := 0 to 1 do
-    if OldExe(I) <> '' then
-      RegisterExtraCloseApplicationsResource(False, OldExe(I));
+  Result := '';
+  if WizardSilent then
+  begin
+    { an in-app update: the old version is quitting right now, give it up to 20 seconds }
+    for I := 1 to 40 do
+      if Running(False) > 0 then
+        Sleep(500)
+      else
+        Break;
+  end
+  else if Running(False) > 0 then
+    if MsgBox('{#AppName} is open. Setup will close it and continue.', mbConfirmation, MB_OKCANCEL) <> IDOK then
+    begin
+      Result := 'Close {#AppName} and run Setup again.';
+      Exit;
+    end;
+  if Running(True) > 0 then
+    Sleep(1500);
+  Log('programs still running from the app folder: ' + IntToStr(Running(False)));
 end;
 
 procedure RemoveOld(I: Integer);
