@@ -1,3 +1,9 @@
+## MultiPawn 0.3.0
+
+- Multichess is now MultiPawn. Your games, reviews and settings move over by themselves.
+- A completely new look in grey, black and white: an icon rail, smooth page transitions, and full pages instead of pop-up windows.
+- The Windows title bar follows the app's theme and the window fits small screens; on phones the bars float at the bottom.
+
 ## MultiPawn 0.2.0
 
 - Game History has numbered pages of 30 games: jump to any page, and the list scrolls in its own box.
