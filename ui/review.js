@@ -202,7 +202,7 @@ function graph(g, k) {
   return `<svg class="graph" data-act="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${s}</svg>`;
 }
 function headerHTML(title, back = "history") {
-  const hasGame = !!(R.g && R.g.id);
+  const hasGame = App.route === "game" && !!(R.g && R.g.id);          // the other board pages keep the last game in R.g, but it is not theirs
   const favs = hasGame ? store.get("fav", {}) : {};
   const isFav = hasGame && !!favs[R.g.id];
   const favBtn = hasGame

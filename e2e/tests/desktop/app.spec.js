@@ -110,3 +110,12 @@ test("the theme dropdown: light, dark and the system's own", async ({ page }) =>
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).not.toHaveClass(/light/);
 });
+
+test("the favourite heart is on a game's page only, not on Play after it", async ({ page }) => {
+  await open(page);
+  await page.locator(".hrow:has(.accs)").first().click();
+  await expect(page.locator("#phead .fav-btn")).toBeVisible();
+  await page.locator('.navi[data-route="play"]').click();
+  await expect(page.locator("#phead .ttl")).toHaveText("Play");
+  await expect(page.locator("#phead .fav-btn")).toHaveCount(0);
+});
