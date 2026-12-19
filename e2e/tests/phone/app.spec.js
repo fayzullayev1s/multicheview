@@ -7,7 +7,11 @@ async function notCovered(page, locator) {
   return page.evaluate(([x, y, sel]) => { const hit = document.elementFromPoint(x, y); const want = document.querySelector(sel); return !!(hit && want && (hit === want || want.contains(hit))); },
     [box.x + box.width / 2, box.y + box.height / 2, await locator.evaluate((el) => { el.dataset.e2e = "t"; return '[data-e2e="t"]'; })]);
 }
-const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const noSideScroll = (page) => page.evaluate(() => {
+  if (document.documentElement.scrollWidth <= window.innerWidth) return true;
+  const out = [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > window.innerWidth + 0.5; });
+  return `${document.documentElement.scrollWidth} > ${window.innerWidth}: ` + out.slice(0, 8).map((e) => e.tagName + "#" + e.id + "." + e.className + " " + Math.round(e.getBoundingClientRect().right)).join(" | ");        // says what sticks out
+});
 // Fully on screen right now (no scrolling needed) and nothing on top of it.
 async function inReach(page, locator) {
   // let the view slide in and the floating bar fade in first (endless animations, e.g. a spinner, do not count)
@@ -239,4 +243,22 @@ test("a background picture: the veil follows the theme, so dark text on the ligh
   expect(r2).toBeLessThan(40);                                    // a dark veil
   expect(a2).toBeGreaterThanOrEqual(0.5);
   await expect(page.locator(".mlist")).toHaveCSS("border-radius", "14px");   // the list sits on a panel over the picture
+});
+
+// The board reaches both screen edges: a badge on its last file must not make the page scroll sideways.
+test("review: the move's badge stays on the screen on every move", async ({ page }) => {
+  await open(page);
+  await page.locator(".mrow:has(.macc)").first().click();
+  await page.locator('[data-act="start"]').click();
+  await expect(page.locator(".rcard-actions")).toBeVisible();
+  const width = page.viewportSize().width, next = page.locator('.rcard-actions [data-act="next"]');
+  let atEdge = 0;
+  for (let i = 0; i < 70 && (await next.isVisible()) && (await next.isEnabled()); i++) {
+    await next.click();
+    const right = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("#board .mbadge")].map((b) => b.offsetLeft + b.offsetWidth / 2 + b.parentElement.getBoundingClientRect().left)));
+    if (right > width * 0.95) atEdge++;
+    expect(right).toBeLessThanOrEqual(width);
+  }
+  expect(atEdge).toBeGreaterThan(0);                              // the game has such a move, or this test checks nothing
+  expect(await noSideScroll(page)).toBe(true);
 });

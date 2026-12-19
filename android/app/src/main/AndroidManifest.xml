@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />   <!-- in-app updates (UpdateBridge) -->
 
     <application
         android:allowBackup="true"
@@ -11,7 +12,8 @@
         android:label="MultiPawn"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MultiPawn">
+        android:theme="@style/Theme.MultiPawn"
+        android:usesCleartextTraffic="${cleartext}">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
@@ -23,5 +25,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>

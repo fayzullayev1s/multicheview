@@ -36,5 +36,8 @@
  "m.awake": "Keep the screen on",
  "m.awake_d": "While you play and while a review runs",
  "m.prev": "Previous",
- "m.close": "Close"
+ "m.close": "Close",
+ "upd.installing": "Opening Android's installer…",
+ "upd.confirm": "Confirm the update in the window Android opened. Your games and reviews stay.",
+ "upd.space": "Not enough free space on the phone. Free about 300 MB and try again."
 }

@@ -56,18 +56,22 @@ If it complains about FUSE, install it (`libfuse2`, on Ubuntu 24.04 `libfuse2t64
 same app, served locally on your computer) and closes itself some minutes after you close the browser tab.
 
 **Android**: open the `.apk` on your phone and allow installing from this source when asked. The app is not on
-Google Play yet. The engine runs on the phone itself, so a game review takes a few minutes. Updates are installed the
-same way: download the newer `.apk` and open it, your games and reviews stay.
+Google Play yet. The engine runs on the phone itself, so a game review takes a few minutes. The first time,
+and for an update from 0.3.0 or older, download the newer `.apk` and open it; later versions update themselves (see
+Updates). Your games and reviews stay: do not uninstall the old app first.
 
 ## Updates
 
 MultiPawn checks this repository when it starts and tells you when a newer version is out. Press **Update now** and it
 downloads the new version, installs it and restarts, nothing to download by hand (on Linux this works when you run the
-AppImage). You can also check at any time in *Settings → Data → Updates*, or switch the automatic check off there.
+AppImage). On Android, versions after 0.3.0 download the update the same way and Android asks you to confirm it; the
+first time it also asks to allow installs from MultiPawn. You can also check at any time in
+*Settings → Data → Updates*, or switch the automatic check off there.
 
 The update feed is a small file attached to every release: `latest.yml` (Windows), `latest-mac.yml` (macOS) and
-`latest-linux.yml` / `latest-linux-arm64.yml` (Linux), each carrying the version, the installer name, its SHA-512 checksum and the release notes. The app verifies the checksum
-before installing anything.
+`latest-linux.yml` / `latest-linux-arm64.yml` (Linux), `latest-android-arm64.yml` /
+`latest-android-arm32.yml` (Android), each carrying the version, the installer name, its SHA-512 checksum and the
+release notes. The app verifies the checksum before installing anything.
 
 ## Privacy
 

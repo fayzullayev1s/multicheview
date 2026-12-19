@@ -321,6 +321,47 @@ async function rebookAll() {
   } finally { st.running = false; }
 }
 
+// ------------------------------------------------------------------ updates (as updater.py on the computer; UpdateBridge.kt downloads)
+const Update = {
+  feed: null,
+  // the feed's `key: value` lines and its `key: |` block
+  parse(text) {
+    const out = {}; let block = null;
+    for (const line of text.split(/\r?\n/)) {
+      if (block && (/^\s/.test(line) || !line)) { out[block] += line.trim() + "\n"; continue; }
+      block = null;
+      const m = /^(\w+):\s*(.*)$/.exec(line); if (!m) continue;
+      if (m[2] === "|") { block = m[1]; out[block] = ""; } else out[m[1]] = m[2].trim().replace(/^(['"])(.*)\1$/, "$2");
+    }
+    return out;
+  },
+  newer(a, b) {
+    const n = (v) => (String(v).split("-")[0].match(/\d+/g) || []).map(Number), x = n(a), y = n(b);
+    for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  },
+  async check() {
+    const info = { current: MOBILE.version, available: false, canInstall: true, error: null };
+    this.feed = null;
+    try {
+      MCUpdate.check("latest-android-" + (UCI.device.abi === "arm64-v8a" ? "arm64" : "arm32") + ".yml");
+      let r; do { await new Promise((ok) => setTimeout(ok, 150)); r = JSON.parse(MCUpdate.feed()); } while (r.phase === "busy");
+      if (r.phase !== "done") throw new Error(r.error);
+      const f = this.parse(r.text);
+      if (!f.version || !f.path || !f.sha512 || !+f.size) throw new Error("bad feed");
+      Object.assign(info, { latest: f.version, notes: f.releaseNotes || "", size: +f.size, sizeNote: mb(+f.size), available: this.newer(f.version, MOBILE.version) });
+      if (info.available) this.feed = f; else MCUpdate.clean();
+    } catch (e) { info.error = e.message; }
+    return info;
+  },
+  install() { if (!this.feed) throw new Error("no update to install"); MCUpdate.install(this.feed.path, this.feed.sha512, +this.feed.size); },
+  status() {
+    const s = JSON.parse(MCUpdate.status());
+    if (s.code) s.error = t(s.code === "space" ? "upd.space" : "upd.failed");
+    return s;
+  },
+};
+
 // ------------------------------------------------------------------ routes
 const GET = {
   "/api/ping": () => { UCI.start().then(() => { API.engine = UCI.name; }).catch(() => {}); return { ok: true, engine: UCI.name, levels: LEVELS, version: MOBILE.version }; },
@@ -328,8 +369,8 @@ const GET = {
   "/api/config": () => publicConfig(DB.config()),
   "/api/avatar": async (q) => ({ avatar: await opponentAvatar((q.get("u") || "").trim().toLowerCase()) }),
   "/api/storage": () => DB.storage(),
-  "/api/update": () => ({ current: MOBILE.version, available: false, canInstall: false, error: null }),
-  "/api/update-status": () => ({ phase: "idle" }),
+  "/api/update": () => Update.check(),
+  "/api/update-status": () => Update.status(),
   "/api/rebook-status": () => Object.assign({}, MOBILE.rebook, { explorer: Explorer.status() }),
   "/api/history": () => {
     try { return mHistory(); }
@@ -366,7 +407,7 @@ const POST = {
   },
   "/api/piece-guide": () => { throw new Error("The piece-set guide opens on the computer version for now."); },
   "/api/job-cancel": (p) => { const j = MOBILE.jobs.get(p.job || ""); if (j) j.cancel = true; return { ok: true }; },
-  "/api/update-install": () => { throw new Error("Updates are installed from the APK file for now."); },
+  "/api/update-install": () => { Update.install(); return { ok: true }; },
   "/api/bot": async (p) => ({ uci: await botMove(p.fen, p.level ?? 4) }),
   "/api/config": (p) => saveConfig(p),
   "/api/background": (p) => {

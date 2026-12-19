@@ -36,5 +36,8 @@
  "m.awake": "Mantener la pantalla encendida",
  "m.awake_d": "Mientras juegas y durante una revisión",
  "m.prev": "Anterior",
- "m.close": "Cerrar"
+ "m.close": "Cerrar",
+ "upd.installing": "Abriendo el instalador de Android…",
+ "upd.confirm": "Confirma la actualización en la ventana que abrió Android. Tus partidas y análisis se conservan.",
+ "upd.space": "No hay espacio suficiente en el móvil. Libera unos 300 MB e inténtalo de nuevo."
 }

@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private lateinit var engine: EngineBridge
+    private val updater by lazy { UpdateBridge(this) }
+    var inFront = false; private set
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -75,6 +77,7 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(engine, "MCEngine")
         web.addJavascriptInterface(StoreBridge(dataDir), "MCStore")
         web.addJavascriptInterface(AppBridge(this), "MCApp")
+        web.addJavascriptInterface(updater, "MCUpdate")
         web.loadUrl("https://${LocalAssets.HOST}/review.html")
     }
 
@@ -120,6 +123,9 @@ class MainActivity : Activity() {
         window.decorView.run { systemUiVisibility = if (dark) systemUiVisibility and icons.inv() else systemUiVisibility or icons }
     }
 
+    // while an update downloads (separate from the page's own "Keep the screen on")
+    fun keepScreenOn(on: Boolean) { runOnUiThread { root.keepScreenOn = on } }
+
     fun setTextZoom(pct: Int) { if (::web.isInitialized) web.settings.textZoom = pct }
 
     // dark mode switched on the phone: the page's "System" theme follows it
@@ -145,8 +151,8 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onPause() { if (::web.isInitialized) web.onPause(); super.onPause() }   // stops drawing and animations, not timers: a review keeps going
-    override fun onResume() { super.onResume(); if (::web.isInitialized) web.onResume() }
+    override fun onPause() { inFront = false; if (::web.isInitialized) web.onPause(); super.onPause() }   // stops drawing and animations, not timers: a review keeps going
+    override fun onResume() { super.onResume(); inFront = true; if (::web.isInitialized) { web.onResume(); updater.onResume() } }
 
     override fun onDestroy() {
         if (::engine.isInitialized) engine.close()

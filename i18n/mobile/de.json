@@ -36,5 +36,8 @@
  "m.awake": "Bildschirm anlassen",
  "m.awake_d": "Während du spielst und eine Analyse läuft",
  "m.prev": "Zurück",
- "m.close": "Schließen"
+ "m.close": "Schließen",
+ "upd.installing": "Das Android-Installationsprogramm wird geöffnet…",
+ "upd.confirm": "Bestätige das Update im Fenster, das Android geöffnet hat. Deine Partien und Analysen bleiben erhalten.",
+ "upd.space": "Nicht genug freier Speicher auf dem Handy. Gib etwa 300 MB frei und versuche es erneut."
 }

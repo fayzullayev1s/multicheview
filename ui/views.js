@@ -1472,7 +1472,7 @@ async function checkUpdate(manual) {
     // the release notes can be long: the box shows only the first three points, each cut to one short line
     const pts = String(j.notes || "").split("\n").map((s) => s.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean).slice(0, 3);
     const notes = pts.length ? "<ul class='upd-notes'>" + pts.map((s) => "<li>" + esc(s.length > 90 ? s.slice(0, 87).trim() + "…" : s) + "</li>").join("") + "</ul>" : "";
-    toast("<b>" + t("upd.found", { v: j.latest }) + "</b>" + notes, j.canInstall ? [[t("upd.install"), installUpdate]] : null, !j.canInstall);
+    toast("<b>" + t("upd.found", { v: j.latest }) + "</b>" + notes, j.canInstall ? [[t("upd.install") + (j.sizeNote ? " · " + iso(j.sizeNote) : ""), installUpdate]] : null, !j.canInstall);
   } else if (manual) {
     if (info) info.textContent = j.error ? t("upd.failed") : t("upd.latest", { v: j.current });
     if (j.error) toast(t("upd.failed"));
@@ -1481,8 +1481,13 @@ async function checkUpdate(manual) {
 async function installUpdate() {
   try { await api("/api/update-install", {}); } catch (e) { toast(esc(e.message)); return; }
   const tick = async () => {
-    let st; try { st = await api("/api/update-status"); } catch (e) { toast(t("upd.restarting"), null, true); return; }       // the server is gone: the app is restarting
-    if (st.phase === "error") { toast(t("upd.error", { e: esc(st.error || "") })); return; }
+    let st; try { st = await api("/api/update-status"); } catch (e) {
+      if (e instanceof TypeError) toast(t("upd.restarting"), null, true);       // no answer, the server is gone: the app is restarting
+      else toast(t("upd.error", { e: esc(e.message) }));                         // the computer: api() throws the reason of a failed update
+      return;
+    }
+    if (st.phase === "error") { toast(t("upd.error", { e: esc(st.error || "") })); return; }       // the phone: the reason is in the answer
+    if (st.phase === "confirm") { toast(t("upd.confirm"), [[t("upd.install"), installUpdate]]); return; }       // phone: Android's installer is open; the button opens it again
     if (st.phase === "downloading") toast(t("upd.downloading", { p: st.total ? Math.round(st.done / st.total * 100) : 0 }), null, true);
     else toast(t("upd.installing"), null, true);
     setTimeout(tick, 500);

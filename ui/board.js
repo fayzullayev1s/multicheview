@@ -111,7 +111,7 @@ const Board = (() => {
   }
   function drawBadges() {
     let bh = "";
-    if (o.badge) { const [x, y] = cell(o.badge.sq); bh += `<div class="mbadge" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%;background:${o.badge.color}">${o.badge.html || esc(o.badge.sym)}</div>`; }
+    if (o.badge) { const [x, y] = cell(o.badge.sq); bh += `<div class="mbadge" style="left:min(${(x + 1) * 12.5}%, var(--badge-max, 100%));top:${y * 12.5}%;background:${o.badge.color}">${o.badge.html || esc(o.badge.sym)}</div>`; }
     if (o.burst) { const [x, y] = cell(o.burst.sq); bh += `<div class="burst" style="left:${x * 12.5}%;top:${y * 12.5}%">` + Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg;background:${o.burst.color}"></i>`).join("") + "</div>"; }
     bdL.innerHTML = bh;
   }

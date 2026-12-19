@@ -236,3 +236,6 @@ html.mobile .pz-rush-panel .actions .btn { height: 46px; width: 100%; }
 html.mobile .mset .set-row-ctl { max-width: none; } html.mobile .mset .set-row-ctl .range { min-width: 0; }
 
 .mtgrid .mopt:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+
+/* the board reaches the screen's edge: on its last file the move's badge (5.25% wide, centred on the corner) stays inside, or the page scrolls sideways */
+#board { --badge-max: 97.3%; }

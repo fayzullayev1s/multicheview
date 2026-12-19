@@ -36,5 +36,8 @@
  "m.awake": "Garder l’écran allumé",
  "m.awake_d": "Pendant une partie et pendant une analyse",
  "m.prev": "Précédent",
- "m.close": "Fermer"
+ "m.close": "Fermer",
+ "upd.installing": "Ouverture du programme d’installation Android…",
+ "upd.confirm": "Confirmez la mise à jour dans la fenêtre ouverte par Android. Vos parties et analyses sont conservées.",
+ "upd.space": "Pas assez d’espace libre sur le téléphone. Libérez environ 300 Mo et réessayez."
 }

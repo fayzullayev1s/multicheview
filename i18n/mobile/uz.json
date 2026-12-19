@@ -36,5 +36,8 @@
  "m.awake": "Ekranni yoniq saqlash",
  "m.awake_d": "O‘yin va tahlil paytida ekran o‘chmaydi",
  "m.prev": "Oldingi",
- "m.close": "Yopish"
+ "m.close": "Yopish",
+ "upd.installing": "Android o‘rnatish oynasi ochilmoqda…",
+ "upd.confirm": "Android ochgan oynada yangilanishni tasdiqlang. O‘yin va tahlillaringiz saqlanib qoladi.",
+ "upd.space": "Telefonda bo‘sh joy yetarli emas. Taxminan 300 MB joy bo‘shating va qayta urinib ko‘ring."
 }

@@ -1,7 +1,7 @@
 """In-app updates for the packaged MultiPawn.
 
 Releases are published as GitHub release assets in the public releases repo, next to a small YAML file per platform
-(`latest.yml` for Windows, `latest-mac.yml` for macOS) that says which installer is the newest one:
+(`latest.yml` for Windows, `latest-mac.yml` for macOS, `latest-android-arm64.yml` for phones, read by mobile/backend.js) that says which installer is the newest one:
 
     version: 0.1.2
     releaseDate: '2026-10-12T10:00:00Z'

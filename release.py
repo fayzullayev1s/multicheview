@@ -5,16 +5,19 @@
     python release.py --publish   # ... and creates the GitHub release with the installers + the two yml files
 
 Needs dist/MultiPawn-Setup-<v>.exe (built on Windows) and dist/MultiPawn-<v>.dmg (built on macOS); the Linux
-AppImages (MultiPawn-<v>-x86_64.AppImage / -aarch64.AppImage) are included when present. The notes come from
+AppImages (MultiPawn-<v>-x86_64.AppImage / -aarch64.AppImage) are included when present. Needs also the two phone builds,
+dist/android/MultiPawn-<v>-android-arm64.apk and -arm32.apk: without their feed files no phone hears of the release. The notes come from
 the "## MultiPawn <v>" section of RELEASE_NOTES.md. The in-app updater reads latest.yml / latest-mac.yml (see updater.py).
 """
 import base64
 import datetime
+import glob
 import hashlib
 import os
 import re
 import subprocess
 import sys
+import urllib.error
 
 import updater
 from version import __version__ as V
@@ -45,6 +48,38 @@ def feed(path, version, body):
             "path": os.path.basename(path), "sha512": base64.b64encode(h.digest()).decode(), "size": os.path.getsize(path), "releaseNotes": body}
 
 
+ANDROID_ID = "app.multichess.android"                                                  # see android/app/build.gradle.kts
+ANDROID_CERT = "45e881c6193bb72d05e8a08139488e9186f2fa3dc6ec08539b9a679806fbafcf"      # the key of every published APK
+
+
+def check_apk(path, yml):
+    """Stop a release whose APK the phones would refuse or that is a test build. Returns its versionCode."""
+    tools = sorted(glob.glob(os.path.expanduser("~/Library/Android/sdk/build-tools/*/")), key=lambda p: updater.vtuple(os.path.basename(p[:-1])))
+    if not tools:
+        sys.exit("Android build-tools are missing: the APKs can't be checked")
+    env = dict(os.environ)
+    env.setdefault("JAVA_HOME", "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home")
+    run = lambda *a: subprocess.run([tools[-1] + a[0], *a[1:]], check=True, capture_output=True, text=True, env=env).stdout
+    m = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", run("aapt2", "dump", "badging", path))
+    if not m or m.group(1) != ANDROID_ID or m.group(3) != V:
+        sys.exit(f"{path}: expected {ANDROID_ID} {V}, found {m and m.groups()}")
+    if re.search(r"usesCleartextTraffic\(0x[0-9a-f]+\)=true", run("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", path)):
+        sys.exit(f"{path} is a test build (it looks for updates at a test address)")
+    if ANDROID_CERT not in run("apksigner", "verify", "--print-certs", path):
+        sys.exit(f"{path} is signed with another key: phones would refuse it")
+    code = int(m.group(2))
+    try:
+        with updater._get(updater.FEED_BASE + yml) as r:
+            last = int(updater.parse_yaml(r.read().decode()).get("versionCode", 0))
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        last = 3                                             # 0.3.0, the last release without a phone feed
+    if code < last or (code == last and "--publish" in sys.argv):
+        sys.exit(f"{path}: versionCode {code} must be above {last} (android/app/build.gradle.kts)")
+    return code
+
+
 def main():
     body = notes(V)
     assets = []
@@ -60,6 +95,14 @@ def main():
             continue
         y = os.path.join(DIST, yml)
         open(y, "w").write(updater.dump_yaml(feed(p, V, body)))
+        assets += [p, y]
+        print("wrote", y)
+    for cpu in ("arm64", "arm32"):
+        p, yml = os.path.join(DIST, "android", f"MultiPawn-{V}-android-{cpu}.apk"), f"latest-android-{cpu}.yml"
+        if not os.path.isfile(p):
+            sys.exit(f"missing {p}")
+        y = os.path.join(DIST, yml)
+        open(y, "w").write(updater.dump_yaml({**feed(p, V, body), "versionCode": check_apk(p, yml)}))
         assets += [p, y]
         print("wrote", y)
     if "--publish" in sys.argv:

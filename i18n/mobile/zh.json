@@ -36,5 +36,8 @@
  "m.awake": "保持屏幕常亮",
  "m.awake_d": "对弈和复盘期间",
  "m.prev": "上一个",
- "m.close": "关闭"
+ "m.close": "关闭",
+ "upd.installing": "正在打开 Android 安装程序…",
+ "upd.confirm": "请在 Android 打开的窗口中确认更新。你的对局和复盘都会保留。",
+ "upd.space": "手机可用空间不足。请腾出约 300 MB 后重试。"
 }
