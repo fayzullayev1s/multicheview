@@ -2,7 +2,7 @@
 const PIECES = /*__PIECES__*/null;
 const I18N = /*__I18N__*/null;
 const IC = /*__IC__*/null;                                  // the line icons, ui/icons.json
-const li = (name, cls) => `<svg class="i${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ""}</svg>`;
+const li = (name, cls) => `<svg class="i${name === "back" || name === "right" ? " turn" : ""}${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${IC[name] || ""}</svg>`;
 const { Position } = Chess;
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -81,9 +81,13 @@ function preloadPieceSet(setName) {
   "KQRBNPkqrbnp".split("").forEach((ch) => { new Image().src = pieceURL(setName, ch); });
 }
 const PR = {};
+const onRight = (r) => r.left > innerWidth / 2;      // the side rail stands on the right in Arabic
+const isRtl = () => Settings.lang === "ar";
+// in Arabic text a move, a score or a name in Latin letters keeps its own left-to-right order (Unicode isolates)
+const iso = (v) => (isRtl() && typeof v === "string" && /[A-Za-z0-9+\u2212-]/.test(v) && !/[\u0600-\u06ff]/.test(v) ? "\u2066" + v + "\u2069" : v);
 function t(key, vars) {
   let s = I18N[Settings.lang] && I18N[Settings.lang][key] != null ? I18N[Settings.lang][key] : I18N.en[key] != null ? I18N.en[key] : key;
-  if (vars) s = s.replace(/\{(\w+(?::\w+)?)\}/g, (m, k) => (vars[k] != null ? vars[k] : vars[k.split(":")[0]] != null ? vars[k.split(":")[0]] : m));
+  if (vars) s = s.replace(/\{(\w+(?::\w+)?)\}/g, (m, k) => iso(vars[k] != null ? vars[k] : vars[k.split(":")[0]] != null ? vars[k.split(":")[0]] : m));
   return s;
 }
 function tn(base, n, vars) {                  // plural-aware: base.one / base.few / base.many / base.other
@@ -91,7 +95,10 @@ function tn(base, n, vars) {                  // plural-aware: base.one / base.f
   const k = base + "." + rules.select(n), has = (key) => (I18N[Settings.lang] && I18N[Settings.lang][key] != null) || I18N.en[key] != null;
   return t(has(k) ? k : base + ".other", Object.assign({ n }, vars));
 }
-const listJoin = (a) => (a.length > 2 ? a.slice(0, -1).join(", ") + " " + t("and") + " " + a[a.length - 1] : a.join(" " + t("and") + " "));
+const listJoin = (a) => {
+  const [sep, and] = Settings.lang === "zh" ? ["、", "和"] : Settings.lang === "ar" ? ["، ", " و"] : [", ", " " + t("and") + " "];
+  return a.length > 1 ? a.slice(0, -1).join(sep) + and + a[a.length - 1] : a.join("");
+};
 // grammatical cases for piece names (used by languages that inflect them, e.g. Russian {piece:acc})
 const CASES = ["nom", "acc", "your_nom", "your_acc"];
 const pieceForm = (p, c) => { const k = "piece." + p + "." + c, L = I18N[Settings.lang]; return L && L[k] != null ? L[k] : t("piece." + p); };
@@ -112,7 +119,7 @@ function applyI18n(root = document) {
   root.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   root.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); el.setAttribute("aria-label", t(el.dataset.i18nTitle)); });
   root.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
-  document.documentElement.lang = Settings.lang;
+  document.documentElement.lang = Settings.lang; document.documentElement.dir = isRtl() ? "rtl" : "ltr";
 }
 const ANIM_MS = { off: 0, fast: 110, normal: 190, slow: 320, natural: 260, arcade: 250, dynamic: 200 };
 // each animation style is a duration plus an easing curve (arcade overshoots and settles, dynamic lifts the piece mid-flight)
@@ -178,7 +185,7 @@ let lastLook = null;              // theme / pieces / background as last applied
 const UZ_MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"];
 function fmtDay(d) {
   if (Settings.lang === "uz") return `${d.getDate()}-${UZ_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-  try { return new Intl.DateTimeFormat(Settings.lang, { month: "short", day: "numeric", year: "numeric" }).format(d); } catch (e) { return d.toDateString(); }
+  try { return new Intl.DateTimeFormat(isRtl() ? "ar-u-nu-latn" : Settings.lang, { month: "short", day: "numeric", year: "numeric" }).format(d); } catch (e) { return d.toDateString(); }
 }
 // ---- dark / light / as the system: Settings.darkMode is what is on screen now, Settings.uiTheme what was chosen
 const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");

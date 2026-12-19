@@ -49,8 +49,11 @@ def translations(mobile=False):
                 data.update(json.loads(read("i18n", "mobile", f)))
             langs[code] = data
     langs["en"] = {**coach, **langs.get("en", {})}
-    return langs
+    return {c: langs[c] for c in LANGS + sorted(set(langs) - set(LANGS)) if c in langs}
 
+
+# every language picker shows them in this order, the same in all three Multi apps
+LANGS = ["uz", "ru", "en", "fr", "de", "zh", "ar", "es"]
 
 MOBILE_JS = ["store.js", "engine.js", "pgn.js", "openings.js", "chesscom.js", "analysis.js", "backend.js"]
 
@@ -81,7 +84,7 @@ def main(mobile=False, out=None, phone_ui=False):
     out = out or os.path.join(HERE, "review.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
-    print(f"wrote {os.path.relpath(out, HERE)} ({len(html) // 1024} KB, languages: {', '.join(sorted(translations()))})")
+    print(f"wrote {os.path.relpath(out, HERE)} ({len(html) // 1024} KB, languages: {', '.join(translations())})")
 
 
 if __name__ == "__main__":

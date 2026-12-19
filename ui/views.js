@@ -272,7 +272,7 @@ function tcLabel(g) {
   if (s.includes("/")) return tn("days_n", Math.round(+s.split("/")[1] / 86400));
   return fmtTc(s);
 }
-function fmtTc(s) { const [b, inc] = s.split("+").map(Number); if (!b) return "–"; return inc ? `${b >= 60 ? b / 60 : b + "s"} + ${inc}` : b >= 60 ? t("hist.min", { n: b / 60 }) : b + "s"; }
+function fmtTc(s) { const [b, inc] = s.split("+").map(Number); if (!b) return "–"; return inc ? iso(`${b >= 60 ? b / 60 : b + "s"} + ${inc}`) : b >= 60 ? t("hist.min", { n: b / 60 }) : b + "s"; }
 const fmtDate = (sec) => (sec ? fmtDay(new Date(sec * 1000)) : "");
 function filteredGames() {
   const all = (LIB.history && LIB.history.games) || [], q = HV.q.toLowerCase();
@@ -914,7 +914,7 @@ function positionAccountPopup() {
   const pop = $("accountPopup");
   if (!chip || !pop) return;
   const r = chip.getBoundingClientRect();
-  pop.style.left = r.right + 8 + "px"; pop.style.top = "auto"; pop.style.bottom = Math.max(10, innerHeight - r.bottom) + "px"; pop.style.transformOrigin = "left bottom";
+  pop.style.left = onRight(r) ? "auto" : r.right + 8 + "px"; pop.style.right = onRight(r) ? innerWidth - r.left + 8 + "px" : "auto"; pop.style.top = "auto"; pop.style.bottom = Math.max(10, innerHeight - r.bottom) + "px"; pop.style.transformOrigin = onRight(r) ? "right bottom" : "left bottom";
 }
 
 function renderAccountPopup() {
@@ -1340,8 +1340,8 @@ document.addEventListener("click", async (e) => {
     const u = b.dataset.user;
     if (wrap) {
       const orig = wrap.innerHTML;
-      const yesText = Settings.lang === "uz" ? "Ha" : Settings.lang === "ru" ? "Да" : "Yes";
-      const noText = Settings.lang === "uz" ? "Yo‘q" : Settings.lang === "ru" ? "Нет" : "No";
+      const yesText = t("yes");
+      const noText = t("no");
       wrap.innerHTML = `<span class="set-acc-confirm">${t("set.account_remove_q")} <button class="btn xs danger" data-act="confirm-remove-acc" data-user="${esc(u)}">${yesText}</button><button class="btn xs" data-act="cancel-remove-acc">${noText}</button></span>`;
       setTimeout(() => {
         if (wrap && wrap.querySelector("[data-act=confirm-remove-acc]")) wrap.innerHTML = orig;
@@ -1365,7 +1365,7 @@ document.addEventListener("input", (e) => {
   }
   const hv = e.target.dataset && e.target.dataset.hv;
   if (hv === "q") { HV.q = e.target.value; HV.shown = PAGE; HV.page = 1; renderHistory(); return; }
-  if (e.target.dataset && e.target.dataset.pl === "level") { PL.level = +e.target.value; store.set("playLevel", PL.level); const lv = API.levels[PL.level - 1]; const host = e.target.closest(".lvl"); if (host && lv) host.querySelector(".lv span:last-child").innerHTML = `<b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span>`; return; }
+  if (e.target.dataset && e.target.dataset.pl === "level") { PL.level = +e.target.value; store.set("playLevel", PL.level); const lv = API.levels[PL.level - 1]; const host = e.target.closest(".lvl"); if (host && lv) host.querySelector(".lv span:last-child").innerHTML = `<b>${esc(lvName(lv))}</b> <span class="small muted">${esc(lvElo(lv))}</span>`; return; }
   const rg = e.target.dataset && e.target.dataset.range; if (rg) { Settings[rg] = +e.target.value; applySettings(); return; }
   if (e.target.id === "sndVol") { Sound.volume = +e.target.value; }
 });

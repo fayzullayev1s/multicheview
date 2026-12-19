@@ -6,6 +6,13 @@ const PL = { state: "setup", color: store.get("playColor", "white"), level: stor
   pos: null, moves: [], keys: [], evals: [], myWhite: true, flipView: false, premove: null, clock: null, inc: 0, last: 0, timer: null,
   thinking: false, result: null, reason: null, job: null, submitted: false, reviewGameId: null, gen: 0 };
 const myName = () => (LIB.history && LIB.history.user) || store.get("username", "") || t("you_name");
+// the levels come with English labels; on screen they speak the app's language (the bot's name in saved games stays as it is)
+const lvName = (lv) => { const m = /^Level (\d+)$/.exec(lv.name || ""); return m ? t("play.level", { n: m[1] }) : lv.name || ""; };
+const lvElo = (lv) => {
+  const e = lv.elo || "", m = /^about (\d+)( \(top of the scale\))?$/.exec(e);
+  if (m) return t("play.elo", { n: m[1] }) + (m[2] ? " (" + t("play.elo_top") + ")" : "");
+  return e === "full strength" ? t("play.elo_full") : /^maximum/.test(e) ? t("play.elo_max") : e;
+};
 const botName = () => "Stockfish " + ((API.levels[PL.level - 1] || {}).name || "Level " + PL.level);
 function startGame() {
   PL.myWhite = PL.color === "random" ? Math.random() < 0.5 : PL.color === "white";
@@ -193,7 +200,7 @@ function playPanel() {
   const lv = API.levels[PL.level - 1] || { name: "Level " + PL.level, elo: "" };
   if (PL.state === "setup") {
     return coach(`<div class="head"><span class="t"><b>${t("play.new")}</b></span></div><p>${t("play.new_sub")}</p>`) +
-      `<div class="lvl"><div class="lv"><span class="small muted">${t("play.strength")}</span><span><b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span></span></div><input type="range" min="1" max="${API.levels.length || 10}" value="${PL.level}" data-pl="level"></div>` +
+      `<div class="lvl"><div class="lv"><span class="small muted">${t("play.strength")}</span><span><b>${esc(lvName(lv))}</b> <span class="small muted">${esc(lvElo(lv))}</span></span></div><input type="range" min="1" max="${API.levels.length || 10}" value="${PL.level}" data-pl="level"></div>` +
       `<div><div class="flabel">${t("play.i_play")}</div><div class="seg">` + ["white", "random", "black"].map((c) => `<button class="btn${PL.color === c ? " on" : ""}" data-pl-color="${c}">${plColorIcon(c)}${t("color." + c)}</button>`).join("") + "</div></div>" +
       `<div><div class="flabel">${t("play.time")}</div><div class="seg grid4">` + Object.keys(TCS).map((k) => `<button class="btn sm${PL.tc === k ? " on" : ""}" data-pl-tc="${k}">${k === "none" ? t("play.no_clock") : k}</button>`).join("") + "</div></div>" +
       `<div class="setrow"><div><div class="k">${t("set.live_feedback")}</div><div class="d">${t("set.live_feedback_d")}</div></div><label class="sw2"><input type="checkbox" data-set="liveFeedback"${Settings.liveFeedback ? " checked" : ""}><span></span></label></div>` +
@@ -202,7 +209,7 @@ function playPanel() {
   let h = "";
   if (PL.state === "playing") {
     const my = PL.pos.white === PL.myWhite;
-    h += coach(`<div class="head"><span class="t"><b>${t("play.vs", { bot: esc(botName()) })}</b> <span class="small muted">${esc(lv.elo)}</span></span></div><p>${PL.premove ? t("play.premove", { m: `<b>${PL.premove.slice(0, 2)}→${PL.premove.slice(2, 4)}</b>` }) : PL.thinking ? t("play.thinking") : my ? (PL.pos.inCheck() ? t("play.in_check") : t("play.your_move")) : t("play.waiting")}</p>`);
+    h += coach(`<div class="head"><span class="t"><b>${t("play.vs", { bot: esc(botName()) })}</b> <span class="small muted">${esc(lvElo(lv))}</span></span></div><p>${PL.premove ? t("play.premove", { m: `<b>${PL.premove.slice(0, 2)}→${PL.premove.slice(2, 4)}</b>` }) : PL.thinking ? t("play.thinking") : my ? (PL.pos.inCheck() ? t("play.in_check") : t("play.your_move")) : t("play.waiting")}</p>`);
     h += liveFbHTML();
     h += `<div class="actions"><button class="btn" data-act="takeback" ${PL.clock ? `disabled title="${t("play.takeback_off")}"` : ""}>${li("undo")}${t("play.takeback")}</button><button class="btn" data-act="resign">${li("flag")}${t("play.resign")}</button></div>`;
   } else {

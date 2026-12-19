@@ -82,7 +82,7 @@ function continueGuess() {
 }
 function guessPanel() {
   const g = R.g, p = g.plies[R.k];
-  let h = `<div class="score"><div><div class="small muted">${t(Settings.guessMine ? "guess.title_mine" : "guess.title")}</div><b>${G.score} / ${G.max}</b></div><div class="small muted" style="text-align:right">${t("guess.best_found", { a: G.best, n: G.n })}<br>${t("guess.same", { a: G.matched, n: G.n })}</div></div>`;
+  let h = `<div class="score"><div><div class="small muted">${t(Settings.guessMine ? "guess.title_mine" : "guess.title")}</div><b>${G.score} / ${G.max}</b></div><div class="small muted" style="text-align:end">${t("guess.best_found", { a: G.best, n: G.n })}<br>${t("guess.same", { a: G.matched, n: G.n })}</div></div>`;
   if (G.phase === "end") return h + coach(`<div class="head"><span class="t"><b>${t("guess.done")}</b> ${t("guess.scored", { s: G.score, m: G.max })}</span></div>`);
   if (G.phase === "ask") {
     return h + coach(`<div class="head"><span class="t"><b>${t(p.w ? "side.white_move" : "side.black_move")}</b> ${t("guess.ask")}</span></div><p>${t("guess.ask_sub", { n: p.n })}${API.on ? "" : " " + t("guess.offline")}</p>`) +

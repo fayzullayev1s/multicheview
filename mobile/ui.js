@@ -278,7 +278,7 @@ playPanel = ((orig) => function () {
   const tg = (k, d) => `<label class="mtg"><div><b>${esc(t(k))}</b>${d ? `<small>${esc(t(d))}</small>` : ""}</div><span class="sw2"><input type="checkbox" data-set="${k === "set.live_feedback" ? "liveFeedback" : "playEval"}"${Settings[k === "set.live_feedback" ? "liveFeedback" : "playEval"] ? " checked" : ""}><span></span></span></label>`;
   return `<header class="mplay-h"><button class="mib" data-act="back-to" data-to="history" aria-label="${esc(t("back"))}">${mSvg(MUI.ic.back)}</button><div><b>${esc(t("play.title"))}</b><small>${esc(t("play.new_sub"))}</small></div></header>` +
     `<div class="msec">${esc(t("play.strength"))}</div>` +
-    `<div class="mcard lvl"><div class="lv"><span><b>${esc(lv.name)}</b> <span class="small muted">${esc(lv.elo)}</span></span></div>` +
+    `<div class="mcard lvl"><div class="lv"><span><b>${esc(lvName(lv))}</b> <span class="small muted">${esc(lvElo(lv))}</span></span></div>` +
     `<input type="range" min="1" max="${n}" value="${PL.level}" data-pl="level" style="--p:${((PL.level - 1) / Math.max(1, n - 1)) * 100}%">` +
     (n <= 10 ? `<div class="mticks">${Array.from({ length: n }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>` : `<div class="mticks"><span>1</span><span>${n}</span></div>`) + `</div>` +
     `<div class="msec">${esc(t("play.i_play"))}</div>` +

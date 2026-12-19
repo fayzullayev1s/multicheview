@@ -7,7 +7,7 @@ A private chess game-review trainer that runs entirely on your own computer.
 - Puzzles built from your own mistakes: Daily Puzzle, Puzzle Rush, Puzzle Battle, Custom sets, spaced repetition.
 - Insights: openings, clock/time-pressure, progress chart, weekly plan.
 - Play against Stockfish with live move feedback and an eval bar.
-- Board themes, piece sets, photo backgrounds. English, Русский, O‘zbekcha.
+- Board themes, piece sets, photo backgrounds. O‘zbekcha, Русский, English, Français, Deutsch, 中文, العربية, Español.
 
 Nothing leaves your computer except requests to chess.com (your games) and, optionally, the Lichess opening explorer.
 

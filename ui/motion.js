@@ -91,8 +91,8 @@ document.addEventListener("pointerover", (e) => {
     if (!b.isConnected) return;
     tipEl.textContent = text;
     const r = b.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, up = r.bottom + h + 12 > innerHeight;
-    tipEl.dataset.from = side ? "left" : up ? "below" : "above";
-    tipEl.style.left = (side ? r.right + 8 : clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)) + "px";
+    tipEl.dataset.from = side ? (onRight(r) ? "right" : "left") : up ? "below" : "above";
+    tipEl.style.left = (side ? (onRight(r) ? r.left - w - 8 : r.right + 8) : clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)) + "px";
     tipEl.style.top = (side ? r.top + r.height / 2 - h / 2 : up ? r.top - h - 6 : r.bottom + 6) + "px";
     tipEl.classList.add("on");
   }, side ? 120 : 420);

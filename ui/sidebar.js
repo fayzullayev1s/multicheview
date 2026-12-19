@@ -52,9 +52,9 @@ function toggleMore(open) {
   const show = open ?? !f.classList.contains("open");
   if (show) {
     const r = b.getBoundingClientRect();
-    f.hidden = false; f.style.left = (window.innerWidth <= 760 ? Math.max(8, r.left) : r.right + 8) + "px";
+    f.hidden = false; f.style.left = (window.innerWidth <= 760 ? Math.max(8, r.left) : onRight(r) ? r.left - f.offsetWidth - 8 : r.right + 8) + "px";
     f.style.top = Math.max(8, Math.min(window.innerHeight - 220, r.top - 4)) + "px";
-    f.style.transformOrigin = "left top"; requestAnimationFrame(() => f.classList.add("open"));
+    f.style.transformOrigin = onRight(r) ? "right top" : "left top"; requestAnimationFrame(() => f.classList.add("open"));
   } else { f.classList.remove("open"); setTimeout(() => { if (!f.classList.contains("open")) f.hidden = true; }, 200); }
 }
 document.addEventListener("click", (e) => {
