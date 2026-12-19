@@ -20,8 +20,8 @@ android {
         applicationId = "app.multichess.android"
         minSdk = 28                      // Android 9
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
 
         // Where the app looks for updates. Only a test build gets another address and version:
         //   ./gradlew assembleRelease -PtestUpdateBase=http://10.0.2.2:8799/ -PtestVersion=0.3.1 -PtestCode=4

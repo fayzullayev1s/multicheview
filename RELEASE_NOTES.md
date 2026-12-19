@@ -1,3 +1,9 @@
+## MultiPawn 0.3.1
+
+- Five new languages: French, German, Chinese, Arabic (right to left) and Spanish.
+- Android: new versions are now announced and downloaded inside the app.
+- When an update fails, the app says why; on phones move badges stay on the screen.
+
 ## MultiPawn 0.3.0
 
 - Multichess is now MultiPawn. Your games, reviews and settings move over by themselves.
