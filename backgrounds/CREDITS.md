@@ -1,7 +1,7 @@
 # Background photo credits
 
 All photographs are from [Wikimedia Commons](https://commons.wikimedia.org/) and used under the licences shown.
-They are scaled to 1920 px wide; nothing else was changed. Downloaded by `fetch_backgrounds.sh`.
+They are scaled to 1920 px wide; nothing else was changed.
 
 | Name | Commons file | Author | Licence |
 |---|---|---|---|

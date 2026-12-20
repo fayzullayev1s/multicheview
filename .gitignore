@@ -22,8 +22,13 @@ android/app/src/main/assets/
 android/app/src/main/jniLibs/
 android/keystore.properties
 android/*.keystore
-# end-to-end tests: installed packages, built pages, results
-e2e/node_modules/
-e2e/.out/
-e2e/test-results/
-e2e/playwright-report/
+# only for our own use, not part of the app: tests, one-time tools, notes for the coding assistant
+e2e/
+maestro/
+test_*.py
+Trainer.command
+docs/piece-guide/
+fetch_backgrounds.sh
+make_icon.py
+CLAUDE.md
+graphify-out/
