@@ -262,3 +262,17 @@ test("review: the move's badge stays on the screen on every move", async ({ page
   expect(atEdge).toBeGreaterThan(0);                              // the game has such a move, or this test checks nothing
   expect(await noSideScroll(page)).toBe(true);
 });
+
+// A WebView older than 105 does not know :has() and drops every rule that mentions it, the whole selector list included.
+test("light theme on an old WebView: no dark area under a short page, room for the bottom bar", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await open(page);
+  await page.evaluate(() => {
+    const strip = (box) => { for (let i = box.cssRules.length - 1; i >= 0; i--) { const r = box.cssRules[i]; if (r.selectorText && r.selectorText.includes(":has(")) box.deleteRule(i); else if (r.cssRules && r.cssRules.length) strip(r); } };
+    [...document.styleSheets].forEach(strip);
+  });
+  await page.locator(`.mnb[data-mr="settings"]`).click();
+  await expect(page.locator("body")).toHaveClass(/(^| )light( |$)/);
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(250, 250, 250)");
+  await expect(page.locator("#page")).toHaveCSS("padding-bottom", "116px");
+});

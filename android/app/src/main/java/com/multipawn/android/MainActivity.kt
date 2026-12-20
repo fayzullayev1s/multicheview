@@ -42,6 +42,7 @@ class MainActivity : Activity() {
         if (webViewMajor() in 1 until MIN_WEBVIEW) { showUpdateWebView(); return }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
+        web.defaultFocusHighlightEnabled = false       // else Enter on a keyboard lays Android's pale focus veil over the whole page
         root = FrameLayout(this).apply { addView(web) }
         setContentView(root)
         setLook((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)

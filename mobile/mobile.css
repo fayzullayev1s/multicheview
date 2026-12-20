@@ -4,14 +4,15 @@
    bar with the sections, the main buttons floating in reach of the thumb. */
 html.mobile { --rail: 0px; --h: 40px; --safe: env(safe-area-inset-bottom, 0px); }
 html.mobile, html.mobile body { height: auto; min-height: 100%; }
-html.mobile { background: #151517; } html.mobile:has(body.light) { background: #fafafa; }
+html.mobile { background: #151517; } html.mobile.light { background: #fafafa; }
 html.mobile body { overflow: visible; overflow-x: clip; background: var(--panel); font-size: calc(14px * var(--m-text, 1)); }
 html.mobile body.has-bg { background: none; }
 html.mobile .side, html.mobile .main > .bar { display: none !important; }
 html.mobile .shell, html.mobile .main { display: block; height: auto; margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
 html.mobile body.has-bg .main { backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.mobile .views { overflow: visible; } html.mobile .view { position: static; }
-html.mobile .page, html.mobile .page:has(.pz-custom-page) { height: auto; overflow: visible; padding: 4px 16px 116px; }
+html.mobile .page { height: auto; overflow: visible; padding: 4px 16px 116px; }
+html.mobile .page:has(.pz-custom-page) { overflow: visible; padding: 4px 16px 116px; }   /* on its own: a WebView without :has() drops the whole rule */
 html.mobile .welcome { min-height: 100vh; }
 html.mobile .tip { display: none; }
 .m-hide { display: none !important; }

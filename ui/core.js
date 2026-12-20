@@ -224,7 +224,7 @@ function applySettings() {
   bg.style.background = key.startsWith("custom:") ? `url(${customBgUrl(key.slice(7))}) center/cover no-repeat` : key.startsWith("scene:") ? `url(/backgrounds/${key.slice(6)}.jpg) center/cover no-repeat` : BACKGROUNDS[key] || "";
   bg.style.setProperty("--bg-dim", key === "none" ? 0 : Settings.bgDim ?? 0.35); bg.style.setProperty("--bg-blur", (key.startsWith("custom:") ? Settings.bgBlur ?? 0 : 0) + "px");
   document.body.classList.toggle("has-bg", key !== "none");
-  document.body.classList.toggle("light", Settings.darkMode === false);
+  [document.documentElement, document.body].forEach((el) => el.classList.toggle("light", Settings.darkMode === false));      // on <html> too: an old WebView has no :has()
   windowLook();
   document.body.style.setProperty("--ui-a", Settings.uiOpacity ?? 1);
   document.body.style.setProperty("--ui-blur", (Settings.uiBlur ?? 6) + "px");
