@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare (and optionally publish) a MultiPawn release in the public releases repo.
+"""Prepare (and optionally publish) a MultiPawn release.
 
     python release.py             # writes dist/latest.yml and dist/latest-mac.yml for the version in version.py
     python release.py --publish   # ... and creates the GitHub release with the installers + the two yml files

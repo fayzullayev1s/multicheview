@@ -1,6 +1,6 @@
 """In-app updates for the packaged MultiPawn.
 
-Releases are published as GitHub release assets in the public releases repo, next to a small YAML file per platform
+Releases are published as GitHub release assets of this repository, next to a small YAML file per platform
 (`latest.yml` for Windows, `latest-mac.yml` for macOS, `latest-android-arm64.yml` for phones, read by mobile/backend.js) that says which installer is the newest one:
 
     version: 0.1.2
@@ -29,7 +29,7 @@ import urllib.request
 
 from version import __version__
 
-REPO = "fayzullayev1s/multipawn-releases"
+REPO = "fayzullayev1s/multipawn"
 FEED_BASE = os.environ.get("MULTIPAWN_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/"
 import platform
 

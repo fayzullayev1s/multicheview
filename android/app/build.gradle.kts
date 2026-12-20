@@ -27,7 +27,7 @@ android {
         //   ./gradlew assembleRelease -PtestUpdateBase=http://10.0.2.2:8799/ -PtestVersion=0.3.1 -PtestCode=4
         // It is the only build that may use plain http, and release.py refuses to publish it.
         val testBase = findProperty("testUpdateBase") as String?
-        buildConfigField("String", "UPDATE_BASE", "\"${testBase ?: "https://github.com/fayzullayev1s/multipawn-releases/releases/latest/download/"}\"")
+        buildConfigField("String", "UPDATE_BASE", "\"${testBase ?: "https://github.com/fayzullayev1s/multipawn/releases/latest/download/"}\"")
         manifestPlaceholders["cleartext"] = (testBase != null).toString()
         if (testBase != null) {
             versionName = findProperty("testVersion") as String
