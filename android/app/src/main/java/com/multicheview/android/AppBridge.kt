@@ -1,4 +1,4 @@
-package com.multipawn.android
+package com.multicheview.android
 
 import android.app.ActivityManager
 import android.content.Context

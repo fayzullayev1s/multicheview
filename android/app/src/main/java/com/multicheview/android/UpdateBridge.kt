@@ -1,4 +1,4 @@
-package com.multipawn.android
+package com.multicheview.android
 
 import android.content.ClipData
 import android.content.Intent
@@ -18,7 +18,7 @@ import java.security.MessageDigest
 // Android itself asks the user to confirm, and refuses an APK that is not signed with the key of the installed one.
 class UpdateBridge(private val activity: MainActivity) {
     private val dir = File(activity.cacheDir, "update")
-    private val apkName = Regex("^MultiPawn-[0-9.]+-android-(arm64|arm32)\\.apk$")
+    private val apkName = Regex("^(MultiCheview|MultiPawn)-[0-9.]+-android-(arm64|arm32)\\.apk$")      // MultiPawn: what 0.3 phones are given
     private val feedName = Regex("^latest-android-(arm64|arm32)\\.yml$")
 
     private class Failure(val code: String, message: String) : Exception(message)
@@ -78,7 +78,7 @@ class UpdateBridge(private val activity: MainActivity) {
 
     private fun connect(name: String, from: Long) = (URL(BuildConfig.UPDATE_BASE + name).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15000; readTimeout = 30000
-        setRequestProperty("User-Agent", "MultiPawn/" + BuildConfig.VERSION_NAME)
+        setRequestProperty("User-Agent", "MultiCheview/" + BuildConfig.VERSION_NAME)
         setRequestProperty("Accept-Encoding", "identity")
         if (from > 0) setRequestProperty("Range", "bytes=$from-")
     }
@@ -138,7 +138,7 @@ class UpdateBridge(private val activity: MainActivity) {
         return Base64.encodeToString(md.digest(), Base64.NO_WRAP)
     }
 
-    // Android's own installer: it asks to allow installs from MultiPawn the first time, then to confirm the update
+    // Android's own installer: it asks to allow installs from MultiCheview the first time, then to confirm the update
     private fun open(apk: File) {
         try {
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".update", apk)

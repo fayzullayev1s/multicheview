@@ -1,4 +1,4 @@
-/* MultiPawn. Grey, black and white, the same values as MultiPlace and MultiPlatform. Colour appears only where it
+/* MultiCheview. Grey, black and white, the same values as MultiProapp and MultiProid. Colour appears only where it
    carries a fact: green = good / done, red = mistake / delete, amber = careful, and the move classes. The board, the
    pieces and your photos bring their own colour, and the window stays quiet around them. */
 :root { color-scheme: dark; }

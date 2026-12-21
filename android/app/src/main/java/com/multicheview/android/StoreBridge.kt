@@ -1,4 +1,4 @@
-package com.multipawn.android
+package com.multicheview.android
 
 import android.util.Base64
 import android.webkit.JavascriptInterface

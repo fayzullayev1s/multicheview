@@ -1,4 +1,4 @@
-"""MultiPawn desktop launcher: starts the local server and shows it in a native window.
+"""MultiCheview desktop launcher: starts the local server and shows it in a native window.
 
 If the system web view is missing it falls back to the default browser (then the app keeps running until it is killed).
 """
@@ -172,7 +172,7 @@ def main():
     try:
         import webview
         mac, win, page = sys.platform == "darwin", sys.platform == "win32", Page()
-        window = webview.create_window("MultiPawn", url + ("?win=mac" if mac else ""), width=1360, height=880, min_size=(960, 640),
+        window = webview.create_window("MultiCheview", url + ("?win=mac" if mac else ""), width=1360, height=880, min_size=(960, 640),
                                        background_color="#0c0c0d", js_api=page if mac or win else None)
         if mac:
             page._window = window

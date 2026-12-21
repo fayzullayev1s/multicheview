@@ -1,4 +1,4 @@
-package com.multipawn.android
+package com.multicheview.android
 
 import android.app.Activity
 import android.content.Intent
@@ -91,14 +91,14 @@ class MainActivity : Activity() {
     private fun showUpdateWebView() {
         val lang = Locale.getDefault().language
         val (text, button) = when (lang) {
-            "uz" -> "MultiPawn ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
-            "ru" -> "Для работы MultiPawn нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
-            "fr" -> "MultiPawn a besoin d’une version plus récente d’« Android System WebView » sur ce téléphone. Mettez-la à jour depuis Google Play, puis rouvrez l’application." to "Ouvrir Google Play"
-            "de" -> "MultiPawn braucht auf diesem Handy eine neuere „Android System WebView“. Aktualisiere sie in Google Play und öffne die App erneut." to "Google Play öffnen"
-            "zh" -> "MultiPawn 需要更新此手机上的“Android System WebView”。请在 Google Play 中更新，然后重新打开应用。" to "打开 Google Play"
-            "ar" -> "يحتاج MultiPawn إلى إصدار أحدث من «Android System WebView» على هذا الهاتف. حدّثه من Google Play ثم افتح التطبيق مجددًا." to "افتح Google Play"
-            "es" -> "MultiPawn necesita una versión más reciente de «Android System WebView» en este móvil. Actualízala en Google Play y vuelve a abrir la aplicación." to "Abrir Google Play"
-            else -> "MultiPawn needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
+            "uz" -> "MultiCheview ishlashi uchun telefondagi “Android System WebView” yangilanishi kerak. Uni Google Play'dan yangilang va ilovani qayta oching." to "Google Play'da ochish"
+            "ru" -> "Для работы MultiCheview нужно обновить «Android System WebView» на телефоне. Обновите его в Google Play и откройте приложение снова." to "Открыть Google Play"
+            "fr" -> "MultiCheview a besoin d’une version plus récente d’« Android System WebView » sur ce téléphone. Mettez-la à jour depuis Google Play, puis rouvrez l’application." to "Ouvrir Google Play"
+            "de" -> "MultiCheview braucht auf diesem Handy eine neuere „Android System WebView“. Aktualisiere sie in Google Play und öffne die App erneut." to "Google Play öffnen"
+            "zh" -> "MultiCheview 需要更新此手机上的“Android System WebView”。请在 Google Play 中更新，然后重新打开应用。" to "打开 Google Play"
+            "ar" -> "يحتاج MultiCheview إلى إصدار أحدث من «Android System WebView» على هذا الهاتف. حدّثه من Google Play ثم افتح التطبيق مجددًا." to "افتح Google Play"
+            "es" -> "MultiCheview necesita una versión más reciente de «Android System WebView» en este móvil. Actualízala en Google Play y vuelve a abrir la aplicación." to "Abrir Google Play"
+            else -> "MultiCheview needs a newer “Android System WebView” on this phone. Update it from Google Play, then open the app again." to "Open Google Play"
         }
         val pad = (24 * resources.displayMetrics.density).toInt()
         val box = LinearLayout(this).apply {

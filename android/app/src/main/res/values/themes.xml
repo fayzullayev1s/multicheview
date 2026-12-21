@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- the window is painted in the page's own colour before the page loads (light here, dark in values-night), so the start never flashes -->
-    <style name="Theme.MultiPawn" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MultiCheview" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>

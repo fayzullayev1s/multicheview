@@ -43,11 +43,11 @@ HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))     
 
 # Where the installed app keeps its own files (settings, reviews, downloads): never inside the app bundle.
 APPDIR = legacy.user_dir() if FROZEN else HERE
-LOG_FILE = os.path.join(APPDIR, "multipawn.log")
+LOG_FILE = os.path.join(APPDIR, "multicheview.log")
 
 
 def log(msg):
-    """A small diagnostic log (engine restarts, slow positions, review start/end). Kept under 1 MB; see APPDIR/multipawn.log."""
+    """A small diagnostic log (engine restarts, slow positions, review start/end). Kept under 1 MB; see APPDIR/multicheview.log."""
     try:
         os.makedirs(APPDIR, exist_ok=True)
         if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > 1_000_000:
@@ -700,7 +700,7 @@ def save_piece_set(name, files):
     for old in os.listdir(folder):                              # replacing a set: drop files of the other format
         if old.endswith(".svg" if ext == "png" else ".png"):
             os.remove(os.path.join(folder, old))
-    open(os.path.join(folder, ".custom"), "w").write("custom piece set added in MultiPawn\n")
+    open(os.path.join(folder, ".custom"), "w").write("custom piece set added in MultiCheview\n")
     return dict(list_piece_sets(), saved=slug)
 
 
@@ -708,7 +708,7 @@ def open_piece_guide(lang):
     """Open the "make your own piece set" PDF in the language of the interface with the computer's own PDF viewer."""
     code = {"uz": "UZ", "ru": "RU"}.get(str(lang), "EN")
     for root in (os.path.join(HERE, "guides"), os.path.join(HERE, "docs")):      # packaged app / running from source
-        path = os.path.join(root, f"MultiPawn-Piece-Set-Guide-{code}.pdf")
+        path = os.path.join(root, f"MultiCheview-Piece-Set-Guide-{code}.pdf")
         if os.path.isfile(path):
             break
     else:

@@ -1,4 +1,4 @@
-"""The app's earlier names: "Multichess" (up to version 0.2.0) and "MultiP-awn" (the first builds after it). Kept in this one
+"""The app's earlier names: "Multichess" (up to version 0.2.0), "MultiP-awn" (the first builds after it) and "MultiPawn" (0.3). Kept in this one
 place (and in installer.iss, which clears the old Windows install): without them, the reviews and settings made by those
 versions would seem to be gone after an update.
 
@@ -13,9 +13,9 @@ import sys
 import time
 import urllib.request
 
-NAME, SLUG, MAC_ID = "MultiPawn", "multipawn", "com.multipawn.desktop"
-OLD = (("MultiP-awn", "multip-awn"), ("Multichess", "multichess"))        # the latest first: its data is the most recent
-OLD_MAC_ID = "app.multichess.desktop"                                     # MultiP-awn already had today's id
+NAME, SLUG, MAC_ID = "MultiCheview", "multicheview", "com.multicheview.desktop"
+OLD = (("MultiPawn", "multipawn"), ("MultiP-awn", "multip-awn"), ("Multichess", "multichess"))   # the latest first: its data is the most recent
+OLD_MAC_IDS = ("com.multipawn.desktop", "app.multichess.desktop")       # MultiPawn and MultiP-awn, then Multichess
 RENAMED_FLAG = "--renamed"
 
 
@@ -80,8 +80,9 @@ def user_dir():
 
 def _adopt_webkit(busy):
     root = os.path.expanduser("~/Library/WebKit/")
-    old, new = root + OLD_MAC_ID, root + MAC_ID
-    if not os.path.isdir(old) or os.path.exists(new):
+    new = root + MAC_ID
+    old = next((root + i for i in OLD_MAC_IDS if os.path.isdir(root + i)), None)
+    if not old or os.path.exists(new):
         return
     if busy or not _move(old, new):
         try:

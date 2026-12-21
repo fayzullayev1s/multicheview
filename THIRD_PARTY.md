@@ -27,10 +27,10 @@
 | caliente, maestro, anarcandy, cardinal, cooke, dubrovny, fresca | see `pieces/COPYING.md` | **CC BY-NC-SA 4.0 (non-commercial)** |
 | alpha | Eric Bentzen | **free for personal non-commercial use** |
 
-The non-commercial rows mean MultiPawn may only be distributed free of charge as long as these sets are included.
+The non-commercial rows mean MultiCheview may only be distributed free of charge as long as these sets are included.
 Remove those sets from `pieces/` before any commercial use.
 
 Board textures, the board colour themes, the preview and effect drawings and the preset names are our own.
 
-MultiPawn is not affiliated with chess.com, Lichess or the Stockfish team. chess.com data is read through its public
+MultiCheview is not affiliated with chess.com, Lichess or the Stockfish team. chess.com data is read through its public
 Published-Data API; no chess.com artwork is used.

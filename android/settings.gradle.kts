@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MultiPawn"
+rootProject.name = "MultiCheview"
 include(":app")

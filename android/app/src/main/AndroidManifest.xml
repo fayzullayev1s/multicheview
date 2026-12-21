@@ -9,10 +9,10 @@
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="MultiPawn"
+        android:label="MultiCheview"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MultiPawn"
+        android:theme="@style/Theme.MultiCheview"
         android:usesCleartextTraffic="${cleartext}">
         <activity
             android:name=".MainActivity"

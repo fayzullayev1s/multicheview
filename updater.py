@@ -1,11 +1,11 @@
-"""In-app updates for the packaged MultiPawn.
+"""In-app updates for the packaged MultiCheview.
 
 Releases are published as GitHub release assets of this repository, next to a small YAML file per platform
 (`latest.yml` for Windows, `latest-mac.yml` for macOS, `latest-android-arm64.yml` for phones, read by mobile/backend.js) that says which installer is the newest one:
 
     version: 0.1.2
     releaseDate: '2026-10-12T10:00:00Z'
-    path: MultiPawn-Setup-0.1.2.exe
+    path: MultiCheview-Setup-0.1.2.exe
     sha512: <base64>
     size: 99540688
     releaseNotes: |
@@ -29,8 +29,8 @@ import urllib.request
 
 from version import __version__
 
-REPO = "fayzullayev1s/multipawn"
-FEED_BASE = os.environ.get("MULTIPAWN_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/"
+REPO = "fayzullayev1s/multicheview"
+FEED_BASE = os.environ.get("MULTICHEVIEW_UPDATE_URL") or f"https://github.com/{REPO}/releases/latest/download/"
 import platform
 
 
@@ -46,9 +46,9 @@ FEED_FILE = _feed_file()
 FROZEN = getattr(sys, "frozen", False)
 APPIMAGE = os.environ.get("APPIMAGE") if sys.platform.startswith("linux") else None      # path of the running .AppImage, if any
 CAN_INSTALL = FROZEN and (sys.platform != "linux" or bool(APPIMAGE))
-UA = {"User-Agent": f"MultiPawn/{__version__}"}
+UA = {"User-Agent": f"MultiCheview/{__version__}"}
 
-LOG = os.path.join(tempfile.gettempdir(), "multipawn-update.log")      # what the updater did, for when an update does not go through
+LOG = os.path.join(tempfile.gettempdir(), "multicheview-update.log")      # what the updater did, for when an update does not go through
 
 
 def _log(msg):
@@ -153,7 +153,7 @@ def start_install(on_exit):
 def _run(feed, on_exit):
     try:
         name = os.path.basename(feed["path"])
-        dest_dir = tempfile.mkdtemp(prefix="multipawn-update-")
+        dest_dir = tempfile.mkdtemp(prefix="multicheview-update-")
         dest = os.path.join(dest_dir, name)
         h = hashlib.sha512()
         with _get(FEED_BASE + urllib.parse.quote(name), timeout=30) as r, open(dest, "wb") as f:
@@ -194,7 +194,7 @@ def _apply(path, version):
 
 
 def app_bundle():
-    """.../MultiPawn.app for the running executable, or None."""
+    """.../MultiCheview.app for the running executable, or None."""
     p = os.path.realpath(sys.executable)
     while p and p != os.path.dirname(p):
         if p.endswith(".app"):
@@ -207,19 +207,19 @@ def _apply_mac(dmg):
     bundle = app_bundle()
     if not bundle or not os.access(os.path.dirname(bundle), os.W_OK):
         subprocess.Popen(["open", dmg])                              # cannot replace in place (read-only location): show the disk image
-        raise RuntimeError("could not replace the app here; the new disk image was opened, drag MultiPawn to Applications")
-    mnt = tempfile.mkdtemp(prefix="multipawn-mnt-")
+        raise RuntimeError("could not replace the app here; the new disk image was opened, drag MultiCheview to Applications")
+    mnt = tempfile.mkdtemp(prefix="multicheview-mnt-")
     subprocess.check_call(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mnt, dmg], stdout=subprocess.DEVNULL)
     try:
         src = next((os.path.join(mnt, n) for n in os.listdir(mnt) if n.endswith(".app")), None)
         if not src:
             raise RuntimeError("no app inside the disk image")
-        staged = os.path.join(os.path.dirname(bundle), ".MultiPawn-update.app")
+        staged = os.path.join(os.path.dirname(bundle), ".MultiCheview-update.app")
         subprocess.call(["rm", "-rf", staged])
         subprocess.check_call(["ditto", src, staged])
     finally:
         subprocess.call(["hdiutil", "detach", "-quiet", mnt])
-    script = os.path.join(tempfile.mkdtemp(prefix="multipawn-swap-"), "swap.sh")
+    script = os.path.join(tempfile.mkdtemp(prefix="multicheview-swap-"), "swap.sh")
     with open(script, "w") as f:
         f.write(f"""#!/bin/bash
 while kill -0 {os.getpid()} 2>/dev/null; do sleep 0.3; done

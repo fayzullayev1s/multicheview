@@ -12,7 +12,7 @@ val signing = Properties().apply { rootProject.file("keystore.properties").takeI
 // Stockfish is not kept in git (100 MB per CPU type): sync.py copies the official Android builds into src/main/jniLibs
 // as libstockfish.so, the one name Android lets an app run as a program on every version from 9 up.
 android {
-    namespace = "com.multipawn.android"
+    namespace = "com.multicheview.android"
     compileSdk = 35
 
     defaultConfig {
@@ -20,14 +20,14 @@ android {
         applicationId = "app.multichess.android"
         minSdk = 28                      // Android 9
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.0"
 
         // Where the app looks for updates. Only a test build gets another address and version:
         //   ./gradlew assembleRelease -PtestUpdateBase=http://10.0.2.2:8799/ -PtestVersion=0.3.1 -PtestCode=4
         // It is the only build that may use plain http, and release.py refuses to publish it.
         val testBase = findProperty("testUpdateBase") as String?
-        buildConfigField("String", "UPDATE_BASE", "\"${testBase ?: "https://github.com/fayzullayev1s/multipawn/releases/latest/download/"}\"")
+        buildConfigField("String", "UPDATE_BASE", "\"${testBase ?: "https://github.com/fayzullayev1s/multicheview/releases/latest/download/"}\"")
         manifestPlaceholders["cleartext"] = (testBase != null).toString()
         if (testBase != null) {
             versionName = findProperty("testVersion") as String

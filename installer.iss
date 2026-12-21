@@ -1,43 +1,43 @@
-; Inno Setup script (Windows installer). Build:  ISCC installer.iss   (needs dist\MultiPawn\ from build_app.py)
-#define AppName "MultiPawn"
+; Inno Setup script (Windows installer). Build:  ISCC installer.iss   (needs dist\MultiCheview\ from build_app.py)
+#define AppName "MultiCheview"
 #ifndef AppVersion
-  #define AppVersion "0.3.1"
+  #define AppVersion "0.4.0"
 #endif   ; build_windows.ps1 passes the real one from version.py: ISCC /DAppVersion=x.y.z installer.iss
 [Setup]
 AppId={{6D7C5D0E-5C1B-4B0A-9E55-4E7C6A4D11C2}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=MultiPawn
+AppPublisher=MultiCheview
 ; the folder and the Start menu group must not keep one of the app's earlier names: see InstallDir at the end
 DefaultDirName={code:InstallDir}
 UsePreviousAppDir=no
 UsePreviousGroup=no
-DefaultGroupName=MultiPawn
+DefaultGroupName=MultiCheview
 DisableProgramGroupPage=yes
 OutputDir=dist
-OutputBaseFilename=MultiPawn-Setup-{#AppVersion}
+OutputBaseFilename=MultiCheview-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-UninstallDisplayIcon={app}\MultiPawn.exe
+UninstallDisplayIcon={app}\MultiCheview.exe
 ; Windows' Restart Manager must find nothing to close: it gives up, and cancels a silent update, when the old app is just
 ; quitting or when a Windows service has its files open (XtaCache on ARM). PrepareToInstall below closes the app instead.
 CloseApplicationsFilter=*.restart-manager-off
 [Files]
-Source: "dist\MultiPawn\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\MultiCheview\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\MultiPawn"; Filename: "{app}\MultiPawn.exe"
-Name: "{autodesktop}\MultiPawn"; Filename: "{app}\MultiPawn.exe"; Tasks: desktopicon
+Name: "{group}\MultiCheview"; Filename: "{app}\MultiCheview.exe"
+Name: "{autodesktop}\MultiCheview"; Filename: "{app}\MultiCheview.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Run]
-Filename: "{app}\MultiPawn.exe"; Description: "Start MultiPawn"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MultiCheview.exe"; Description: "Start MultiCheview"; Flags: nowait postinstall skipifsilent
 ; an in-app update runs this installer with /RELAUNCH=1 and expects the app to come back
-Filename: "{app}\MultiPawn.exe"; Flags: nowait; Check: Relaunch
+Filename: "{app}\MultiCheview.exe"; Flags: nowait; Check: Relaunch
 [Code]
-{ The app was called Multichess up to 0.2.0, then MultiP-awn for its first builds after that. Same AppId, so this installer
+{ The app was called Multichess up to 0.2.0, then MultiP-awn for its first builds after that and MultiPawn in 0.3. Same AppId, so this installer
   updates those installs: it puts the app in a folder with the new name and removes the old program files and shortcuts.
   The user's data moves when the app starts (legacy.py). }
 const
@@ -47,7 +47,11 @@ var
 
 function OldName(I: Integer): String;
 begin
-  if I = 0 then Result := 'Multichess' else Result := 'MultiP-awn';
+  case I of
+    0: Result := 'Multichess';
+    1: Result := 'MultiP-awn';
+  else Result := 'MultiPawn';
+  end;
 end;
 
 function Relaunch: Boolean;
@@ -71,7 +75,7 @@ begin
   Result := PrevDir;
   if PrevDir = '' then
     Result := ExpandConstant('{autopf}\{#AppName}');
-  for I := 0 to 1 do
+  for I := 0 to 2 do
     if (PrevDir <> '') and (CompareText(ExtractFileName(PrevDir), OldName(I)) = 0) then
       Result := ExtractFilePath(PrevDir) + '{#AppName}';
 end;
@@ -96,7 +100,7 @@ begin
     Wmi := CreateOleObject('WbemScripting.SWbemLocator');
     Wmi := Wmi.ConnectServer('.', 'root\CIMV2', '', '');
     List := Wmi.ExecQuery('SELECT * FROM Win32_Process WHERE Name = "{#AppName}.exe" OR Name = "' + OldName(0) + '.exe" OR Name = "' +
-      OldName(1) + '.exe" OR Name = "stockfish.exe"');
+      OldName(1) + '.exe" OR Name = "' + OldName(2) + '.exe" OR Name = "stockfish.exe"');
     for I := 0 to List.Count - 1 do
     begin
       Proc := List.ItemIndex(I);
@@ -164,7 +168,7 @@ var
   I: Integer;
 begin
   if CurStep = ssPostInstall then
-    for I := 0 to 1 do
+    for I := 0 to 2 do
       if OldExe(I) <> '' then
         RemoveOld(I);
 end;
